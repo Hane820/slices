@@ -31,7 +31,7 @@
  * 注意：下面 --dur-3/2/1 三个时长也定义在这里，改它们会整体变快变慢。
  * ===== */
 :root{
-  --bg:#FDF8F1; --paper:#FFFEFB; --paper2:#F7EDE0; --frame:#F2E9DD;
+  --bg:#FDF8F1; --paper:#ffffff; --paper2:#F7EDE0; --frame:#F2E9DD;
   --ink:#392D27; --ink2:#7B6557; --ink3:#B09A8B; --line:#EEE0D2; --line2:#F8F0E6;
   --sage:#C1795C; --sage-d:#8A4B36; --sage-l:#F8E7DC; --sage-rgb:193,121,92;
   --accent:#7FA596; --accent-d:#54796A; --accent-l:#E8F1EB;
