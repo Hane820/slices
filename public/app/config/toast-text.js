@@ -54,9 +54,6 @@
   /* 今日页 · 灵光一闪 · 触发：点保存、记录写入成功后（伴随闪光飞向导航的动画） */
   C.flashSaved = { enabled:true, type:"info", text:"记好了，时间轴里能看到", duration:2200 };
 
-  /* 设置页 · 标签池 · 触发：新建标签保存成功后 */
-  C.tagAdded = { enabled:true, type:"success", text:"标签已加上", duration:2200 };
-
   /* 手账快捷入口 / 今日页 · 任务便签 · 触发：保存时内容为空，未写入 */
   C.contentEmpty = { enabled:true, type:"warning", text:"点击此处填写", duration:3500 };
 
@@ -294,14 +291,6 @@
   /* 设置页 · 标记池 · 触发：删除标记（列表即反馈）
      默认关闭理由：标记已从列表消失，无需额外提示 */
   C.markerDeleted = { enabled:false, type:"success", text:"已删除", duration:2200 };
-
-  /* 设置页 · 标签池 · 触发：删除标签（列表即反馈）
-     默认关闭理由：标签已从列表消失，无需额外提示 */
-  C.tagDeleted = { enabled:false, type:"success", text:"已删除", duration:2200 };
-
-  /* 设置页 · 标签池 · 触发：标签改名保存（行内即反馈）
-     默认关闭理由：名字已在行内更新，无需额外提示 */
-  C.tagRenamed = { enabled:false, type:"success", text:"改好了", duration:2200 };
 
   /* 设置页 · 插件开关 · 触发：打开插件（开关状态可视）
      默认关闭理由：开关翻转本身即反馈，无需额外提示 */

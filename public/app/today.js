@@ -278,20 +278,18 @@ function buildTaskDeck(t0){
   main.appendChild(peek);
 
   stage.appendChild(main);
-  if(pluginOn('tags')){
-    var tagCard = el('div','card tagcard');
-    tagCard.appendChild(buildTagFoot());
-    stage.appendChild(tagCard);
-  }
-  deck.appendChild(stage);
 
-  /* 卡片上边缘书签：点一下展开 / 收起，始终常驻不随动画重建 */
+  /* 卡片上边缘书签：点一下展开 / 收起，始终常驻不随动画重建。
+     放在主卡内部（高度 0 的一行，不占布局），卡片上浮 / 缩放时书签跟着一起动 */
+  var bmRow = el('div','deck-bm-row');
   var bm = el('button','deck-bookmark');
   bm.dataset.action = 'fold-tasks';
   bm.setAttribute('aria-label', S.settings.tasksFold ? '展开待办' : '收起待办');
   bm.textContent = S.settings.tasksFold ? '▾' : '▴';
-  deck.appendChild(bm);
+  bmRow.appendChild(bm);
+  main.insertBefore(bmRow, main.firstChild);
 
+  deck.appendChild(stage);
   return deck;
 }
 function deckBackCard(k){
@@ -370,44 +368,6 @@ function syncGroupHead(card){
     var rd = rl.filter(function(t){ return isDone(t, t0); }).length;
     rc.textContent = rl.length ? rd + '/' + rl.length : '';
   }
-}
-
-function buildTagFoot(){
-  var t0 = TODAY();
-  var foot = el('div','tagfoot');
-  foot.appendChild(el('div','tf-l',U('common.noun.tag')));
-
-  var counts = {};
-  S.tagLogs.forEach(function(l){ if(l.date === t0) counts[l.tagId] = (counts[l.tagId]||0)+1; });
-
-  S.tags.slice(0, 4).forEach(function(t){
-    var b = el('button','chip' + (counts[t.id] ? ' on' : ''));
-    b.dataset.tag = t.id;
-    b.dataset.action = 'tag-quick';
-    b.innerHTML = esc(t.name) + (counts[t.id] ? '<b>+' + counts[t.id] + '</b>' : '');
-    foot.appendChild(b);
-  });
-
-  var add = el('button','tf-add','＋');
-  add.title = '全部标签 / 新建';
-  add.dataset.action = 'tags-sheet';
-  foot.appendChild(add);
-  return foot;
-}
-/* 点一下标签就记一次；数字从 S.tagLogs 现算，不依赖闭包里的旧计数 */
-function tagQuick(b){
-  var id = b.dataset.tag, t0 = TODAY();
-  var tag = byId(S.tags, id);
-  if(!tag) return;
-  S.tagLogs.push({ id: uid('l'), tagId: id, date: t0, ts: Date.now() });
-  save();
-  var n = 0;
-  S.tagLogs.forEach(function(l){ if(l.date === t0 && l.tagId === id) n++; });
-  b.className = 'chip on';
-  b.innerHTML = esc(tag.name) + '<b>+' + n + '</b>';
-  var r = b.getBoundingClientRect();
-  floatText('+1', r.left + r.width/2, r.top - 2);
-  buzz();
 }
 
 function toggleTask(t, row){
@@ -523,8 +483,6 @@ function onAppClick(e){
     case 'add-cancel':    cancelInline(); return;
     case 'fold-tasks':    toggleTasksFold(); return;
     case 'deck-open':     unfoldTasks(); return;
-    case 'tags-sheet':    openTagsSheet(); return;
-    case 'tag-quick':     tagQuick(hit); return;
     case 'group-all':
       card = hit.closest('.tcard');
       if(card && card.dataset.cat) toggleAll(card.dataset.cat, card);
@@ -1252,47 +1210,3 @@ function renderToday(){
   renderSchedule();
   renderFlashes();
 }
-
-/* ==================== 标签速记（今日页） ==================== */
-function openTagsSheet(){
-  var t0 = TODAY();
-  var body = openSheet(
-    '<div class="shd"><div class="shd-t">标签速记</div><div class="shd-s">点一下记一次，可以连续点。</div></div>' +
-    '<div class="chips" id="tgRow" style="margin-bottom:6px"></div>' +
-    '<div style="font-size:10.5px;color:var(--ink3);margin-top:14px;line-height:1.6">标签在设置里能加、能改名，也能删掉。</div>' +
-    '<div class="acts" style="margin-top:14px"><button class="btn g" id="tgDone">好了</button></div>'
-  );
-  var row = body.querySelector('#tgRow');
-  var cnt = {};
-  S.tagLogs.forEach(function(l){ if(l.date === t0) cnt[l.tagId] = (cnt[l.tagId]||0)+1; });
-  function draw(){
-    row.innerHTML = '';
-    S.tags.forEach(function(t){
-      var b = el('button','chip' + (cnt[t.id] ? ' on' : ''));
-      b.textContent = t.name + (cnt[t.id] ? ' +' + cnt[t.id] : '');
-      b.addEventListener('click', function(){
-        S.tagLogs.push({ id: uid('l'), tagId: t.id, date: t0, ts: Date.now() });
-        cnt[t.id] = (cnt[t.id]||0)+1;
-        save(); draw();
-        var r = b.getBoundingClientRect();
-        floatText('+1', r.left + r.width/2, r.top - 4);
-      });
-      row.appendChild(b);
-    });
-    var add = el('button','chip ghost',U('common.action.newTag'));
-    add.addEventListener('click', function(){
-      openModal({
-        title:'新建标签', sub:'', input:true, placeholder:'标签名', okText:'加上',
-        onOk:function(v){
-          S.tags.push({ id: uid('tag'), name:v });
-          save(); draw(); renderSettings();
-        }
-      });
-    });
-    row.appendChild(add);
-  }
-  draw();
-  body.querySelector('#tgDone').addEventListener('click', closeSheet);
-}
-function renderTagsRow(){ /* 占位：标签行在抽屉里 */ }
-

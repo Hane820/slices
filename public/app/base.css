@@ -7,7 +7,7 @@
  *   2 页面骨架（body、#app、.page 切页）
  *   3 通用排版零件（头部 .hd、区块标题 .sec）
  *   4 通用容器（卡片 .card、底部导航 .nav、分段 .seg）
- *   5 通用控件（按钮 .btn、胶囊 .chip、设置行 .row、标签 .pill）
+ *   5 通用控件（按钮 .btn、胶囊 .chip、设置行 .row）
  *   6 弹层系统（遮罩 .mask、底部抽屉 .sheet、居中弹窗 .modal、提示 .toast）
  *   7 选择器弹层（时间滚轮 .tp-*、日历 .dp-*）
  * 想换配色请去第 1 节改 CSS 变量，不要在后面的规则里到处改色值。
@@ -258,24 +258,6 @@ body.pomo-on .to-top{opacity:0;pointer-events:none}
 /* 设置行的说明小字（灰色、可换行） */
 .row-s{font-size:calc(11px * var(--ui-scale));color:var(--ink3);margin-top:5px;line-height:1.8}
 .row-a{font-size:11.5px;color:var(--ink3);flex:0 0 auto}
-/* 胶囊池（设置页「我的标记 / 标签」那一堆圆角标签的容器） */
-.pool{display:flex;flex-wrap:wrap;gap:7px;padding:2px 0 4px}
-/* 胶囊池里的一颗：左边小圆点（标记色）+ 名字 + 右边 × */
-.pill{
-  display:inline-flex;align-items:center;gap:6px;background:var(--paper);border:1px solid var(--line);
-  border-radius:100px;padding:7px 6px 7px 12px;font-family:inherit;font-size:12.5px;color:var(--ink);
-  cursor:pointer;transition:transform .15s;
-}
-.pill:active{transform:scale(.96)}
-.pill .dotc{width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;flex:0 0 auto}
-/* 胶囊右侧的 × 删除按钮（18px 圆形） */
-.pill .x{
-  width:18px;height:18px;border-radius:50%;border:none;background:var(--paper2);color:var(--ink3);
-  font-size:11px;cursor:pointer;font-family:inherit;line-height:1;display:flex;align-items:center;justify-content:center;flex:0 0 auto;padding:0;
-}
-.pill .x:active{background:var(--clay-l);color:var(--clay)}
-.pill.add{border-style:dashed;color:var(--ink3);padding:7px 12px}
-
 /* ===== 6. 弹层系统（遮罩 / 抽屉 / 弹窗 / 提示）=====
  * 三层结构：.mask 遮罩（铺满全屏、半透明）> 里面放 .sheet（底部抽屉）或 .modal（居中弹窗）
  * 显示方式：给 .mask 加 .on 才出现（opacity + visibility 一起切）

@@ -1994,7 +1994,6 @@ function heatCats(){
     var n = 0;
     if((S.notes[k] || '').trim()) n += 1;
     if(S.marks[k]) n += 1;
-    S.tagLogs.forEach(function(l){ if(l.date === k) n++; });
     return n;
   } });
   return cats;
@@ -2073,8 +2072,7 @@ function pdfStatsHtml(days){
   });
   h += '</div>';
 
-  var tagCount = {}, penCount = {};
-  S.tagLogs.forEach(function(l){ if(inRange[l.date]) tagCount[l.tagId] = (tagCount[l.tagId]||0) + 1; });
+  var penCount = {};
   Object.keys(S.marks).forEach(function(k){
     if(!inRange[k]) return;
     markItems(k).forEach(function(it){
@@ -2082,13 +2080,7 @@ function pdfStatsHtml(days){
       penCount[n] = (penCount[n] || 0) + 1;
     });
   });
-  var tagNames = {};
-  S.tags.forEach(function(t){ tagNames[t.id] = t.name; });
-  var tags = Object.keys(tagCount).map(function(id){
-    return (tagNames[id] || '已删除') + ' ×' + tagCount[id];
-  });
   var pens = Object.keys(penCount).map(function(n){ return n + ' ' + penCount[n] + ' 天'; });
-  h += '<div class="pv-line">标签：' + (tags.length ? esc(tags.join('、')) : '这段时间没有打过标签') + '</div>';
   h += '<div class="pv-line">潮汐：' + (pens.length ? esc(pens.join('、')) : '这段时间没有标记') + '</div>';
   return h;
 }
@@ -2103,7 +2095,6 @@ function pdfDayHtml(k){
   }
   if(r.groups.length) rows.push(['完成', r.groups.join('、')]);
   if(r.plans && r.plans.length) rows.push(['计划', r.plans.join('、')]);
-  if(r.tags.length) rows.push(['标签', r.tags.map(function(t){ return t.name + ' ×' + t.n; }).join('、')]);
   if(r.workouts.length){
     var wm = sum(r.workouts.map(function(w){ return w.minutes || 0; }));
     var parts = r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).filter(Boolean).join('，');

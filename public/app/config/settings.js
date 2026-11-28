@@ -37,9 +37,6 @@
   T.register('settings', {
     'settings.page.title': '设置',
     'settings.page.subtitle': '东西都只在这台设备上。',
-    'settings.section.pens': '我的标记',
-    'settings.hint.pens': '点标记改名字和颜色，点 × 删掉。',
-    'settings.section.tags': '标签',
     'settings.section.look': '外观',
     'settings.section.plugins': '插件',
     'settings.hint.plugins': '关掉只是不在首页出现，记过的都还在。',

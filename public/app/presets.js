@@ -85,7 +85,6 @@
 
   /* ---------- 首页插件：name / desc 可改，id 与 enabled 别动 ---------- */
   P.PLUGINS = [
-    { id:'tags', name:'标签打卡', desc:'+1', enabled:false },
     { id:'food', name:'吃什么',   desc:'是啊，吃什么', enabled:true },
     { id:'diet', name:'饮食记录', desc:'不要不小心吃太多', enabled:false }
   ];

@@ -4,9 +4,11 @@
  * 设置页大部分内容复用 base.css 的 .row / .pool / .pill / .btn，
  * 这个文件只管三类「别处没有」的东西：
  *   1 开关 .sw（外观像 iOS 的那种小滑块）
- *   2 标记编辑弹层里的预览块、调色盘、表情选择 .pv-* / .swatches / .em*
+ *   2 标记编辑弹层里的调色盘与分区小标题 .swatches / .sw-c / .pv-sec
+ *      （入口在记录页的日期详情，不在设置页）
  *   3 「改这条重点」弹层里的目标输入组 .fx-*（数字 + 单位 + 不设目标）
- * 注意：.fx-* 虽然写在设置文件里，实际是在首页点重点卡的书签时弹出的面板里用到。
+ * 注意：第 2、3 类虽然写在设置文件里，实际都不在设置页弹出；
+ *       .fx-* 在首页点重点卡的书签时用到。
  * ========================================================================== */
 
 /* ===== 1. 开关（滑块）=====
@@ -21,34 +23,15 @@
 .sw.on::after{transform:translateX(13px)}
 
 /* ===== 2. 标记编辑弹层 =====
- * 顺序：预览块 → 颜色 → 符号 → 名字
+ * 只有两步：颜色 → 名字
  * .pv-sec 是每一步上方的小标题（灰字、字距略开）
+ * 预览块和符号选择已经去掉，标记在月历上的样子由记录页的月历直接体现
  * ===== */
 .pv-sec{font-size:11px;color:var(--ink3);margin:20px 0 10px;letter-spacing:.5px}
-/* 预览块：一个小卡片，模拟日历格子上「荧光笔道 + 符号 + 名字」的样子
-   position:relative 让里面三道元素能绝对定位叠在一起 */
-.pv-cell{
-  position:relative;width:96px;height:80px;margin:4px auto 0;border-radius:12px;
-  background:var(--paper);border:1px solid var(--line);box-shadow:var(--sh1);
-  display:flex;align-items:center;justify-content:center;overflow:hidden;
-}
-/* 预览里的荧光笔横条：倾斜 -1.8°，透明 0.5，让下面的名字仍能看清 */
-.pv-cell .pv-swipe{position:absolute;left:9%;right:9%;top:34%;height:38%;border-radius:999px;opacity:.5;transform:rotate(-1.8deg)}
-.pv-cell .pv-emo{position:absolute;top:5px;left:0;right:0;text-align:center;font-size:13px;line-height:1;z-index:1}
-/* 预览里的名字；text-shadow 是一圈浅白光，压在彩色笔道上更清楚 */
-.pv-cell .pv-name{position:relative;z-index:1;font-weight:600;font-size:14px;color:var(--ink);text-shadow:0 0 3px rgba(255,253,249,.9)}
 /* 调色盘：5 列圆形色块 */
 .swatches{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
 /* 一个颜色圆点；选中时由 JS 加内联边框/阴影（样式不在这里） */
 .sw-c{aspect-ratio:1;border-radius:50%;cursor:pointer;border:2.5px solid transparent;transition:transform .15s,box-shadow .2s}
-/* 表情选择：7 列网格 */
-.emos{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
-/* 一个表情按钮；.sel = 当前选中（浅主色底） */
-.em{aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:17px;border-radius:10px;cursor:pointer;border:none;background:transparent;transition:background .15s}
-.em.sel{background:var(--sage-l)}
-/* 「不选表情」的虚线小圆：表示把表情清空 */
-.em.none{border:2px dashed var(--ink3);border-radius:50%;width:24px;height:24px;margin:auto;position:relative}
-.em.none.sel{border-color:var(--sage-d);background:var(--sage-l)}
 
 /* 编辑弹层底部的删除入口（弱化成红色小字）
    点了还会再弹一次确认框，不会直接删 */

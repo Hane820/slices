@@ -1,69 +1,8 @@
 /* settings.js — 设置 */
 /* ==================== 设置 ==================== */
 function renderSettings(){
-  // 标记池
-  var pp = $('penPool');
-  pp.innerHTML = '';
-  S.pens.forEach(function(p){
-    var pill = el('div','pill');
-    var dot = el('span','dotc');
-    dot.style.background = rgba(p.color,.6);
-    dot.textContent = p.emoji || '';
-    pill.appendChild(dot);
-    pill.appendChild(el('span', null, p.name || '未命名'));
-    var x = el('button','x','×');
-    x.addEventListener('click', function(ev){
-      ev.stopPropagation();
-      if(S.pens.length <= 1){ toastCfg('lastMarkerProtected'); return; }
-      confirmBox('删掉「' + (p.name||'未命名') + '」？', '用过这个标记的日期会变回空白。', function(){
-        S.pens = S.pens.filter(function(y){ return y.id !== p.id; });
-        for(var k in S.marks){ S.marks[k].items = (S.marks[k].items || []).filter(function(it){ return it.penId !== p.id; }); if(!S.marks[k].items.length) delete S.marks[k]; }
-        save(function(){ toastCfg('markerDeleted'); }); renderSettings();
-      });
-    });
-    pill.appendChild(x);
-    pill.addEventListener('click', function(){ openPenEdit(p); });
-    pp.appendChild(pill);
-  });
-  var addP = el('button','pill add',U('common.action.newMarker'));
-  addP.addEventListener('click', function(){ openPenEdit(null); });
-  pp.appendChild(addP);
-
-  // 标签池
-  var tp = $('tagPool');
-  tp.innerHTML = '';
-  S.tags.forEach(function(t){
-    var pill = el('div','pill');
-    pill.appendChild(el('span', null, t.name));
-    var x = el('button','x','×');
-    x.addEventListener('click', function(ev){
-      ev.stopPropagation();
-      confirmBox('删除标签「' + t.name + '」？', '之前的打卡记录会一起消失。', function(){
-        S.tags = S.tags.filter(function(y){ return y.id !== t.id; });
-        S.tagLogs = S.tagLogs.filter(function(l){ return l.tagId !== t.id; });
-        save(function(){ toastCfg('tagDeleted'); }); renderSettings();
-      });
-    });
-    pill.appendChild(x);
-    pill.addEventListener('click', function(){
-      openModal({
-        title:'改标签名', sub:'', input:true, value:t.name, placeholder:'标签名', okText:'保存',
-        onOk:function(v){ t.name = v; save(function(){ toastCfg('tagRenamed'); }); renderSettings(); }
-      });
-    });
-    tp.appendChild(pill);
-  });
-  var addT = el('button','pill add',U('common.action.newTag'));
-  addT.addEventListener('click', function(){
-    openModal({
-      title:'新建标签', sub:'点一下记一次，用来数频率', input:true, placeholder:'比如「晒了太阳」', okText:'加上',
-      onOk:function(v){
-        S.tags.push({ id: uid('tag'), name:v });
-        save(function(){ toastCfg('tagAdded'); }); renderSettings(); renderTagsRow();
-      }
-    });
-  });
-  tp.appendChild(addT);
+  /* 标记的管理入口已移到记录页的日期详情（点「＋ 新标记」/ 长按某个标记），
+     标签功能已整体删除，设置页这两块都不再有 */
 
   // 插件：统一按 S.plugins 渲染；以后加插件只要在 defaultPlugins 里补一条
   var gl = $('pluginSet');
@@ -427,28 +366,28 @@ function askNumber(title, cur, min, max, cb){
   });
 }
 
-function openPenEdit(existing){
-  var draft = existing
-    ? { color: existing.color, emoji: existing.emoji || '', name: existing.name }
-    : { color: COLORS[0], emoji: '', name: '' };   /* 新建默认无符号，可随时点选 */
+/* 标记编辑：只剩「颜色 + 名字」。
+   入口在记录页的日期详情里（点「＋ 新标记」新建，长按某个标记改它），设置页不再有这一块。
+   after：编辑完（含取消 / 删除）后要做的事，用来回到原来的日期详情并保留还没保存的选择。 */
+function openPenEdit(existing, after){
+  var draft = {
+    color: existing ? existing.color : COLORS[0],
+    name: existing ? existing.name : ''
+  };
   var body = openSheet(
     '<div class="shd"><div class="shd-t">' + (existing ? '改这个标记' : '新建一个标记') + '</div>' +
-    '<div class="shd-s">下面的预览就是它在月历上的样子。</div></div>' +
-    '<div class="pv-cell"><span class="pv-emo" id="pvEmo"></span><span class="pv-swipe" id="pvSwipe"></span><span class="pv-name" id="pvName"></span></div>' +
+    '<div class="shd-s">挑个颜色、起个名字，月历上就会用它画一条色道。</div></div>' +
     '<div class="pv-sec">颜色</div><div class="swatches" id="swW"></div>' +
-    '<div class="pv-sec">符号（可选）</div><div class="emos" id="emW"></div>' +
     '<div class="pv-sec">名字</div><input class="inp" id="penN" maxlength="6" placeholder="比如「有点累」" value="' + esc(draft.name) + '">' +
     '<div class="acts">' + (existing ? '<button class="btn d fx" id="penDel">删除</button>' : '') +
       '<button class="btn g" id="penNo">取消</button><button class="btn p" id="penOk">保存</button></div>'
   );
-  /* 实时预览：模拟月历格子——色道压底、符号在上方、名字居中；无符号=纯色道 */
-  function pv(){
-    body.querySelector('#pvSwipe').style.background = draft.color;
-    var emo = body.querySelector('#pvEmo');
-    emo.textContent = draft.emoji || '';
-    emo.style.display = draft.emoji ? 'block' : 'none';
-    var name = body.querySelector('#penN').value.trim();
-    body.querySelector('#pvName').textContent = name || (existing ? existing.name : '名字');
+  /* 编辑结束：有 after 就回日期详情，否则退回记录页 */
+  function exit(){
+    if(after){ after(); return; }
+    closeSheet();
+    renderToday();
+    if(currentPage === 'pRecords') renderRecords();
   }
   function drawSw(){
     var w = body.querySelector('#swW');
@@ -458,37 +397,23 @@ function openPenEdit(existing){
       var d = el('div','sw-c' + (sel ? ' sel' : ''));
       d.style.background = c;
       if(sel) d.style.boxShadow = '0 0 0 3px ' + rgba(c, .3);   /* 选中：2px 描边 + 浅色外圈 */
-      d.addEventListener('click', function(){ draft.color = c; drawSw(); pv(); });
-      w.appendChild(d);
-    });
-  }
-  function drawEm(){
-    var w = body.querySelector('#emW');
-    w.innerHTML = '';
-    /* 首位「无符号」：虚线圆圈 */
-    var none = el('div','em none' + (draft.emoji ? '' : ' sel'));
-    none.title = '无符号';
-    none.addEventListener('click', function(){ draft.emoji = ''; drawEm(); pv(); });
-    w.appendChild(none);
-    EMOJIS.forEach(function(e){
-      var d = el('div','em' + (e === draft.emoji ? ' sel' : ''), e);
-      d.addEventListener('click', function(){ draft.emoji = e; drawEm(); pv(); });
+      d.addEventListener('click', function(){ draft.color = c; drawSw(); });
       w.appendChild(d);
     });
   }
   var nameInp = body.querySelector('#penN');
   var okBtn = body.querySelector('#penOk');
   function syncOk(){ okBtn.disabled = !nameInp.value.trim(); }
-  nameInp.addEventListener('input', function(){ syncOk(); pv(); });
-  drawSw(); drawEm(); pv(); syncOk();
-  body.querySelector('#penNo').addEventListener('click', closeSheet);
+  nameInp.addEventListener('input', syncOk);
+  drawSw(); syncOk();
+  body.querySelector('#penNo').addEventListener('click', exit);
   if(existing){
     body.querySelector('#penDel').addEventListener('click', function(){
       if(S.pens.length <= 1){ toastCfg('lastMarkerProtected'); return; }
       confirmBox('删掉这个标记？', '用过它的日期会变回空白。', function(){
         S.pens = S.pens.filter(function(y){ return y.id !== existing.id; });
         for(var k in S.marks){ S.marks[k].items = (S.marks[k].items || []).filter(function(it){ return it.penId !== existing.id; }); if(!S.marks[k].items.length) delete S.marks[k]; }
-        save(function(){ toastCfg('markerDeleted'); }); closeSheet(); renderSettings();
+        save(function(){ toastCfg('markerDeleted'); }); exit();
       });
     });
   }
@@ -496,11 +421,12 @@ function openPenEdit(existing){
     var n = nameInp.value.trim();
     if(!n){ toastCfg('markerNameRequired'); return; }
     if(existing){
-      existing.color = draft.color; existing.emoji = draft.emoji; existing.name = n;
+      /* 符号字段已经不再提供编辑，保留原值不动，旧标记在月历上的样子不变 */
+      existing.color = draft.color; existing.name = n;
     }else{
-      S.pens.push({ id: uid('p'), color: draft.color, emoji: draft.emoji, name: n });
+      S.pens.push({ id: uid('p'), color: draft.color, emoji: '', name: n });
     }
-    save(function(){ toastCfg('markerSaved'); }); closeSheet(); renderSettings();
+    save(function(){ toastCfg('markerSaved'); }); exit();
   });
 }
 

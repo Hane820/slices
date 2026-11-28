@@ -5,19 +5,12 @@ function hhmmFromTs(ts){
   try{ var d = new Date(ts); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }catch(e){ return ''; }
 }
 function dayRecord(key){
+  /* tags 字段保留为空数组：标签功能已删除，但历史备份里的 tagLogs 仍存在数据层 */
   var r = { key:key, groups:[], tags:[], workouts:[], studies:[], decs:[], plans:[], note:'', mark: markItems(key) };
   var t0 = key;
   // 待办
   var done = S.tasks.filter(function(t){ return isDone(t, t0); });
   done.forEach(function(t){ r.groups.push(t.title); });
-  // 标签
-  var cnt = {};
-  S.tagLogs.forEach(function(l){ if(l.date === key) cnt[l.tagId] = (cnt[l.tagId]||0)+1; });
-  Object.keys(cnt).forEach(function(id){
-    var nm = '已删除';
-    for(var i=0;i<S.tags.length;i++) if(S.tags[i].id === id) nm = S.tags[i].name;
-    r.tags.push({ name:nm, n:cnt[id] });
-  });
   r.workouts = S.workouts.filter(function(w){ return w.date === key; });
   r.studies = S.studyLogs.filter(function(x){ return x.date === key; });
   r.decs = S.decisionLog.filter(function(d){ return d.date === key; });
@@ -27,12 +20,6 @@ function dayRecord(key){
   var entries = [];
   done.forEach(function(t){ entries.push({ time:(t.doneTime && t.doneTime[t0]) || '', text:t.title, kind:'任务' }); });
   S.plans.forEach(function(p){ if(p.done && p.doneAt === key) entries.push({ time:p.doneTime || '', text:p.title, kind:'计划' }); });
-  S.tagLogs.forEach(function(l){
-    if(l.date !== key) return;
-    var nm = '已删除';
-    for(var i=0;i<S.tags.length;i++) if(S.tags[i].id === l.tagId) nm = S.tags[i].name;
-    entries.push({ time:hhmmFromTs(l.ts), text:nm, kind:'标签' });
-  });
   r.workouts.forEach(function(w){
     entries.push({ time:(w.start || '').slice(0,5) || w.time || '', text:'训练' + (w.minutes ? ' ' + w.minutes + ' 分钟' : '') + ((w.parts && w.parts.length) ? ' · ' + w.parts.join('/') : ''), kind:'训练' });
   });
@@ -59,7 +46,6 @@ function allRecordDates(){
   Object.keys(S.marks).forEach(function(k){ set[k] = 1; });
   Object.keys(S.notes).forEach(function(k){ if((S.notes[k]||'').trim()) set[k] = 1; });
   S.tasks.forEach(function(t){ for(var k in (t.done||{})) if(t.done[k] === 1) set[k] = 1; });
-  S.tagLogs.forEach(function(l){ set[l.date] = 1; });
   S.workouts.forEach(function(w){ set[w.date] = 1; });
   S.studyLogs.forEach(function(x){ set[x.date] = 1; });
   S.itemLogs.forEach(function(l){ set[l.date] = 1; });
@@ -75,7 +61,6 @@ function recordSummary(r){
   var bits = [];
   if(r.groups.length) bits.push('完成 ' + r.groups.length + ' 件');
   if(r.plans && r.plans.length) bits.push('计划 ' + r.plans.join('、'));
-  if(r.tags.length) bits.push(r.tags.map(function(t){ return t.name + '×' + t.n; }).join('、'));
   var wm = sum(r.workouts.map(function(w){ return w.minutes || 0; }));
   if(r.workouts.length) bits.push('训练 ' + (wm ? wm + ' 分钟' : r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).join('，')));
   var sm = sum(r.studies.map(function(x){ return x.minutes || 0; }));
@@ -154,9 +139,6 @@ function renderTimeline(){
     if(r.plans && r.plans.length){
       rows.push(['计划', r.plans.join('、')]);
     }
-    if(r.tags.length){
-      rows.push(['标签', r.tags.map(function(t){ return t.name + ' ×' + t.n; }).join('、')]);
-    }
     if(r.workouts.length){
       var wm = sum(r.workouts.map(function(w){ return w.minutes || 0; }));
       rows.push(['训练', (wm ? wm + ' 分钟 · ' : '') + r.workouts.map(function(w){ return (w.parts||[]).join('/') || '未记部位'; }).join('，')]);
@@ -223,10 +205,10 @@ function penOf(id){
   for(var i=0;i<S.pens.length;i++) if(S.pens[i].id === id) return S.pens[i];
   return { color:'#B6CBA8', emoji:'', name:'未命名' };
 }
-/* 月历筛选：全部 / 待办 / 学习 / 健身 / 重点 / 标签 / 手账 / 标记 */
+/* 月历筛选：全部 / 待办 / 学习 / 健身 / 重点 / 手账 / 标记（标签已随插件删除） */
 var MFILS = [
   ['all', '全部'], ['task', '待办'], ['study', '学习'], ['gym', '健身'],
-  ['item', '重点'], ['tag', '标签'], ['note', '手账'], ['mark', '标记']
+  ['item', '重点'], ['note', '手账'], ['mark', '标记']
 ];
 var mFil = 'all';
 /* 某天在当前筛选下的记录条数（决定那天的深浅；0 = 不算记录过） */
@@ -236,7 +218,6 @@ function monthDayCount(key){
   if(mFil === 'all' || mFil === 'study') S.studyLogs.forEach(function(x){ if(x.date === key) n++; });
   if(mFil === 'all' || mFil === 'gym')   S.workouts.forEach(function(w){ if(w.date === key) n++; });
   if(mFil === 'all' || mFil === 'item')  S.itemLogs.forEach(function(l){ if(l.date === key) n++; });
-  if(mFil === 'all' || mFil === 'tag')   S.tagLogs.forEach(function(l){ if(l.date === key) n++; });
   if((mFil === 'all' || mFil === 'note') && (S.notes[key] || '').trim()) n++;
   if(mFil === 'all' || mFil === 'mark')  n += markItems(key).length;
   return n;
@@ -398,21 +379,23 @@ function itemWhat(l){
 }
 
 /* ==================== 日期详情 ==================== */
-function openDayDetail(key){
+/* opts.sel / opts.note：从「标记编辑」返回时把还没保存的选择带回来（openSheet 是单例，会被替换掉） */
+function openDayDetail(key, opts){
   var d = parse(key);
   var isToday = key === TODAY();
   var r = dayRecord(key);
-  var sel = markItems(key).map(function(it){ return { penId: it.penId, size: it.size || 2 }; });
+  var sel = (opts && opts.sel)
+    ? opts.sel.slice()
+    : markItems(key).map(function(it){ return { penId: it.penId, size: it.size || 2 }; });
+  var noteVal = (opts && opts.note != null) ? opts.note : (S.notes[key] || '');
 
   var html = '<div class="shd"><div class="shd-t">' + (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日 · ' + weekdayCN(d) + '</div>' +
     '<div class="shd-s">' + (isToday ? '今天。' : '可以补标记，也可以看看那天做了什么。') + '</div></div>' +
-    '<div class="field"><div class="field-l">这一天的标记（可以选好几个，点一下加入/取消）</div><div class="marklist chips" id="ddPens" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px"></div></div>' +
-    '<div class="field" id="ddSelField" style="display:none"><div class="field-l">已选标记 · 选粗细</div><div id="ddSel"></div></div>' +
-    '<div class="field"><div class="field-l">一句话</div><textarea class="ta" id="ddNote" style="min-height:74px" placeholder="那天过得怎么样">' + esc(S.notes[key] || '') + '</textarea></div>';
+    '<div class="field"><div class="field-l">这一天的标记（点一下加入/取消，长按可改）</div><div class="marklist chips" id="ddPens" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px"></div></div>' +
+    '<div class="field"><div class="field-l">一句话</div><textarea class="ta" id="ddNote" style="min-height:74px" placeholder="那天过得怎么样">' + esc(noteVal) + '</textarea></div>';
 
   var rows = [];
   if(r.groups.length) rows.push(['完成', r.groups.join('、')]);
-  if(r.tags.length) rows.push(['标签', r.tags.map(function(t){ return t.name + ' ×' + t.n; }).join('、')]);
   if(r.workouts.length){
     var wm = sum(r.workouts.map(function(w){ return w.minutes||0; }));
     rows.push(['训练', (wm ? wm + ' 分钟' : '未记时长') + (r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).filter(Boolean).length ? ' · ' + r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).filter(Boolean).join('，') : '')]);
@@ -445,13 +428,16 @@ function openDayDetail(key){
     });
   }
 
-  // 标记选择
+  // 标记选择：点一下加入 / 取消；长按（或桌面右键）改这支标记；末尾的虚线按钮新建
   var pbox = body.querySelector('#ddPens');
-  var selBox = body.querySelector('#ddSel');
-  var selField = body.querySelector('#ddSelField');
   function has(penId){
     for(var i = 0; i < sel.length; i++) if(sel[i].penId === penId) return true;
     return false;
+  }
+  /* 打开标记编辑前先记下当前选择和还没保存的一句话，改完回来再还原 */
+  function editPen(p){
+    var snap = { sel: sel.slice(), note: body.querySelector('#ddNote').value };
+    openPenEdit(p, function(){ openDayDetail(key, snap); });
   }
   function drawPens(){
     pbox.innerHTML = '';
@@ -462,42 +448,42 @@ function openDayDetail(key){
       b.style.gap = '6px';
       b.innerHTML = '<span style="width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:8px;background:' +
         rgba(p.color,.6) + '">' + esc(p.emoji || '') + '</span>' + esc(p.name || '未命名');
+
+      /* 长按 550ms 进入编辑；长按触发后松开不再触发「加入/取消」 */
+      var pressTimer = null, longFired = false;
+      function stopPress(){ clearTimeout(pressTimer); }
+      b.addEventListener('pointerdown', function(){
+        longFired = false;
+        pressTimer = setTimeout(function(){ longFired = true; editPen(p); }, 550);
+      });
+      b.addEventListener('pointerup', stopPress);
+      b.addEventListener('pointerleave', stopPress);
+      b.addEventListener('pointercancel', stopPress);
+      b.addEventListener('contextmenu', function(ev){
+        ev.preventDefault();
+        if(longFired) return;
+        stopPress(); longFired = true; editPen(p);
+      });
+
       b.addEventListener('click', function(){
+        if(longFired){ longFired = false; return; }
         if(has(p.id)){
           sel = sel.filter(function(it){ return it.penId !== p.id; });
         }else{
           if(sel.length >= 3){ toastCfg('markLimitReached'); return; }
           sel.push({ penId: p.id, size: 2 });
         }
-        drawPens(); drawSel();
+        drawPens();
       });
       pbox.appendChild(b);
     });
+
+    /* 末尾的虚线胶囊：新建一支标记（文案本身已带「+」，样式复用 .chip.ghost） */
+    var add = el('button','chip ghost', U('common.action.newMarker'));
+    add.addEventListener('click', function(){ editPen(null); });
+    pbox.appendChild(add);
   }
-  function drawSel(){
-    selBox.innerHTML = '';
-    selField.style.display = sel.length ? 'block' : 'none';
-    sel.forEach(function(it, idx){
-      var p = penOf(it.penId);
-      var row = el('div','mksel');
-      var dot = el('span','mksel-dot');
-      dot.style.background = rgba(p.color, .85);
-      row.appendChild(dot);
-      row.appendChild(el('span','mksel-n', p.name || '未命名'));
-      var sizes = el('span','mksel-sizes');
-      [['细',1],['中',2],['粗',3]].forEach(function(sz){
-        var sb = el('button', 'mksel-sz' + ((it.size || 2) === sz[1] ? ' on' : ''), sz[0]);
-        sb.addEventListener('click', function(){ sel[idx].size = sz[1]; drawSel(); });
-        sizes.appendChild(sb);
-      });
-      row.appendChild(sizes);
-      var x = el('button','mksel-x','×');
-      x.addEventListener('click', function(){ sel.splice(idx, 1); drawPens(); drawSel(); });
-      row.appendChild(x);
-      selBox.appendChild(row);
-    });
-  }
-  drawPens(); drawSel();
+  drawPens();
 
   body.querySelector('#ddNo').addEventListener('click', closeSheet);
   body.querySelector('#ddOk').addEventListener('click', function(){

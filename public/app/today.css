@@ -35,8 +35,6 @@
 /* 卡头左侧标题「待办事项」；flex:1 把右侧计数和全勾按钮挤到最右 */
 .th-n{font-size:calc(14px * var(--ui-scale));letter-spacing:1px;color:var(--ink);font-weight:700;flex:1}
 .th-c{font-size:calc(12px * var(--ui-scale));color:var(--ink2);font-weight:600;font-variant-numeric:tabular-nums}
-/* 标签卡（首页最下面那张，插件 tags 打开时才有），内边距比普通卡窄 */
-.tagcard{padding:2px 14px;margin-top:13px}
 /* 卡头右侧圆形「全勾」按钮；.on = 这一组已经全部勾完（实心主色） */
 .allbtn{
   width:21px;height:21px;border-radius:50%;border:1.4px solid var(--line);background:#fff;
@@ -108,18 +106,7 @@
 /* 重复规则那截小字（每天 / 每周二、五）用主色深调，和到期提醒区分 */
 .task-m .rep{color:var(--sage-d)}
 
-/* ===== 4. 标签条（待办卡最后一行）
- * 插件 tags 打开时才有：一排可点标签 + 圆形「＋」打开全部标签
- * ===== */
-.tagfoot{display:flex;align-items:center;gap:10px;padding:10px 0 11px;border-top:1px solid var(--line2);flex-wrap:wrap}
-.tf-l{font-size:11px;letter-spacing:1.6px;color:var(--ink3);flex:0 0 auto;font-weight:600}
-/* 标签条末尾的虚线圆形「＋」 */
-.tf-add{
-  flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:1px dashed var(--line);background:transparent;
-  color:var(--ink3);font-size:13px;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center;padding:0;
-}
-
-/* ===== 5. 待办卡折叠成「一摞纸」
+/* ===== 4. 待办卡折叠成「一摞纸」
  * 入口：卡片上沿正中的绿色书签 .deck-bookmark
  * 结构：.deck 外层 → .deck-stage 真实卡片（最上层）→ .deck-l.l1/.l2 两张纯装饰底牌
  * 状态：.deck[data-fold="1"] = 收起，"0" = 展开（JS setDeckFold）
@@ -163,12 +150,20 @@
 /* 收起态卡头不再有可点击的手感 */
 .deck[data-fold="1"] .deck-stage > .main .th{cursor:default}
 
+/* 书签所在的一行：高度 0，完全不占布局，只是给书签一个「卡片内部」的位置
+   margin-top:-6px 抵消卡片自身的 padding-top，让这一行贴到卡片上边缘
+   书签在这个行里 → 它是卡片的子节点，卡片悬停上浮 / 按下缩放时书签一起动 */
+.deck-bm-row{
+  display:flex;justify-content:center;
+  height:0;margin-top:-6px;
+}
+
 /* 绿色书签：收起/展开的唯一开关
-   left:50% + translateX(-50%) 做水平居中；top:-2px 压在卡片上边框上
-   z-index:4 高于所有卡片；clip-path 把矩形裁成底部带 V 形缺口 */
+   现在用相对定位（原来是绝对定位挂在卡片外面，卡片一动就脱节）
+   margin-top:-2px 让它一半压在上边框、一半露在卡片外
+   clip-path 把矩形裁成底部带 V 形缺口 */
 .deck-bookmark{
-  position:absolute;left:50%;top:-2px;z-index:4;
-  transform:translateX(-50%);
+  position:relative;z-index:3;margin-top:-2px;
   border:none;cursor:pointer;font-family:inherit;
   width:30px;height:32px;padding:8px 0 0;
   background:#5E9E7A;color:#fff;font-size:13px;line-height:1;
@@ -178,9 +173,9 @@
   display:flex;align-items:flex-start;justify-content:center;
   transition:background .18s,transform .18s;
 }
-/* 悬停加深；:active 时注意要带上 translateX(-50%)，否则会横向跳位 */
+/* 悬停加深；按下时只往下压 1px，不再需要 translateX 居中补偿 */
 .deck-bookmark:hover{background:#4E8B68}
-.deck-bookmark:active{transform:translateX(-50%) translateY(1px)}
+.deck-bookmark:active{transform:translateY(1px)}
 
 /* 主卡的两个内容视图始终同时存在，只切高度/透明度，不重建 DOM
    .card-body = 展开后的完整内容；.deck-peek = 收起后的一句话摘要 */

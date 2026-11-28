@@ -45,6 +45,15 @@ function makeEl(tag = 'DIV', text = '') {
       this.children.push(c);
       return c;
     },
+    insertBefore(c, ref) {
+      for (const parent of allElements) {
+        const i = parent.children.indexOf(c);
+        if (i >= 0) parent.children.splice(i, 1);
+      }
+      const i = ref ? this.children.indexOf(ref) : -1;
+      if (i >= 0) this.children.splice(i, 0, c); else this.children.push(c);
+      return c;
+    },
     querySelector() { return null; },
     querySelectorAll() { return []; },
     addEventListener() {},
@@ -619,4 +628,40 @@ test('今日重点：hover 与普通卡片一致，待办卡阴影已收紧', ()
     '过渡时长与属性对齐 .card，避免只有位移在动');
   assert.ok(css.includes('box-shadow:0 10px 24px -6px rgba(26,26,46,.10)'),
     '待办卡阴影：下移 10px / 模糊 24px / 负扩散 6px');
+});
+
+/* ---------- 标记：管理入口搬到记录页日期详情 ---------- */
+
+test('标记：设置页不再有标记块，编辑弹层只剩颜色与名字', () => {
+  const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+  const set = fs.readFileSync(path.join(APP, 'settings.js'), 'utf8');
+  assert.ok(!html.includes('id="penPool"'), '设置页「我的标记」整块已移除');
+  assert.ok(!set.includes('pv-cell'), '编辑弹层不再有预览块');
+  assert.ok(!set.includes('drawEm') && !set.includes('#emW'), '不再有符号选择');
+});
+
+test('标记：日期详情里有新建入口，粗细选择已删除', () => {
+  const rec = fs.readFileSync(path.join(APP, 'records.js'), 'utf8');
+  assert.ok(rec.includes("el('button','chip ghost', U('common.action.newMarker'))"), '末尾有「+ 新标记」');
+  assert.ok(rec.includes('function editPen(p)'), '长按可进入编辑');
+  assert.ok(!rec.includes('mksel-sz') && !rec.includes('#ddSelField'), '「选粗细」整块已删除');
+  assert.ok(rec.includes('openDayDetail(key, snap)'), '编辑完回到日期详情并带回未保存选择');
+});
+
+/* ---------- 标签插件已整体移除 ---------- */
+
+test('标签插件：插件列表、设置页、首页入口全部移除，boot 不再绑定已删元素', () => {
+  const presets = fs.readFileSync(path.join(APP, 'presets.js'), 'utf8');
+  assert.ok(!presets.includes("id:'tags'"), '插件列表里没有「标签打卡」');
+
+  const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+  assert.ok(!html.includes('tagPool') && !html.includes('addTag'), '设置页没有标签池');
+
+  const today = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  assert.ok(!today.includes('buildTagFoot'), '首页不再渲染标签条');
+  assert.ok(!today.includes('openTagsSheet'), '标签速记抽屉已删除');
+
+  const boot = fs.readFileSync(path.join(APP, 'boot.js'), 'utf8');
+  assert.ok(!boot.includes("$('addTag')"), 'boot 不再绑定已删除的 #addTag');
+  assert.ok(!boot.includes("$('addPen')"), 'boot 不再绑定已删除的 #addPen');
 });

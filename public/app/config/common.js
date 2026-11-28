@@ -125,8 +125,6 @@
     'common.time.minute': '分',
     'common.time.today': '今天',
     'common.action.clear': '清空',
-    'common.noun.tag': '标签',
-    'common.action.newTag': '+ 新标签',
     'common.action.newMarker': '+ 新标记',
     'common.action.gotIt': '知道了',
   });

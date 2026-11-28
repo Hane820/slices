@@ -105,18 +105,6 @@
 .day .swipe.s2{height:32%;top:42%}
 .day .swipe.s3{height:40%;top:34%}
 
-/* 多标记选择行（点某一天后弹出的「给这天标几笔」面板里的行）
-   一行 = 色点 + 标记名 + 粗细选择 + × */
-.mksel{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:calc(13px * var(--ui-scale))}
-.mksel+.mksel{border-top:1px solid var(--line2)}
-.mksel-dot{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
-.mksel-n{flex:1;min-width:0;color:var(--ink)}
-.mksel-sizes{display:flex;gap:4px}
-/* 粗细选择按钮；.on 表示当前选中的粗细（浅主色底 + 主色字） */
-.mksel-sz{border:1px solid var(--line);background:var(--paper);border-radius:8px;padding:4px 9px;font-family:inherit;font-size:11px;color:var(--ink2);cursor:pointer;transition:all .16s}
-.mksel-sz.on{background:var(--sage-l);border-color:var(--sage);color:var(--sage-d);font-weight:600}
-.mksel-x{border:none;background:transparent;color:var(--ink3);font-size:15px;cursor:pointer;font-family:inherit;padding:0 2px}
-
 /* ===== 4. 热力图（记录页「热力图」区块）=====
  * 外层两列网格，每个卡片是一个指标的月历式热力块
  * 颜色深浅不是写死的：用 lv1~lv4 四档，颜色来自主色变量按透明度叠加

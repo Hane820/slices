@@ -133,16 +133,7 @@ $('thisM').addEventListener('click', function(){
 });
 
 // 设置页
-$('addPen').addEventListener('click', function(){ openPenEdit(null); });
-$('addTag').addEventListener('click', function(){
-  openModal({
-    title:'新建标签', sub:'点一下记一次，用来数频率', input:true, placeholder:'比如「晒了太阳」', okText:'加上',
-    onOk:function(v){
-      S.tags.push({ id: uid('tag'), name:v });
-      save(function(){ toastCfg('tagAdded'); }); renderSettings();
-    }
-  });
-});
+/* 标记和标签的管理入口都已移除：标记在记录页日期详情里管，标签功能整体删除 */
 
 // 遮罩关闭
 bindOnce($('mask'), 'click', function(e){ if(e.target === $('mask')) closeSheet(); });
