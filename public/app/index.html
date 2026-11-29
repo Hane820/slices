@@ -30,8 +30,53 @@
     <div class="pad">
       <div class="goals" id="goalWrap"></div>
 
-      <div class="sec"><span class="sec-t" data-i18n="today.section.schedule">今天的安排</span><span class="sec-line"></span><span class="sec-a" id="addSch" data-i18n="common.action.addOne">+ 加一条</span></div>
-      <div class="card" id="schWrap"></div>
+      <!-- 「今天的安排」卡片：默认时间轴；点下边缘的三角把整张纸翻过去，露出绿色文字版 -->
+      <div class="card sch-card" id="schWrap">
+        <!-- 翻页舞台：.sch-flip 就是“这张纸”，绕过纸面中轴 rotateX(-180deg) 原地翻到背面 -->
+        <div class="sch-flip" id="schFlip">
+          <!-- 正面＝时间轴：内容由 renderSchedule 动态生成；翻页三角长在纸上，跟着纸一起翻 -->
+          <div class="sch-face sch-front" id="schFront">
+            <button class="tl-fold tl-persist" id="tlFold" type="button"
+                    data-action="tl-fold" data-i18n="today.tl.fold.toPlan"
+                    data-i18n-attr="title,aria-label" data-i18n-skip-text
+                    title="翻到计划清单" aria-label="翻到计划清单"></button>
+          </div>
+          <!-- 背面＝绿色文字版：原计划快速添加 + 「定好的事」清单整体迁入这里；
+               复用同一份 plans 和原有渲染/事件，不在卡片外重复出现 -->
+          <div class="sch-face sch-back" id="schBack">
+            <div class="tl-planview tl-persist" id="tlPlanView">
+              <div class="sec">
+                <span class="sec-t" data-i18n="records.section.plans">定好的事</span>
+                <!-- 标题旁的加号：展开/收起下面的快速添加卡，沿用原有计划和事件 -->
+                <button class="tl-plan-add" id="planAddOpen" type="button"
+                        data-action="plan-add-open" data-i18n="today.tl.plan.addTitle"
+                        data-i18n-attr="title,aria-label" data-i18n-skip-text
+                        aria-expanded="false" aria-controls="planQuickCard"
+                        title="新建一条计划" aria-label="新建一条计划">+</button>
+                <span class="sec-line"></span>
+                <span class="sec-a" id="planToggleDone" data-i18n="common.action.showDone">显示已完成</span>
+              </div>
+              <div class="card plain plan-quick" id="planQuickCard">
+                <div class="field-l" data-i18n="records.field.date">给哪一天</div>
+                <div class="plan-pick" id="planQuick"></div>
+                <input class="plan-date" id="planDate" type="date">
+                <div class="inline-add" style="margin-top:6px">
+                  <input id="planInput" placeholder="那天要做什么" data-i18n="records.placeholder.planInput" data-i18n-attr="placeholder" maxlength="30">
+                  <button class="ok" id="planAddBtn" data-i18n="common.action.add">加上</button>
+                </div>
+              </div>
+              <div id="planList"></div>
+            </div>
+            <!-- 背面的三角：它长在绿纸上，纸翻 180° 后自动停在上沿、尖朝下，全程不离纸 -->
+            <button class="tl-fold is-back tl-persist" id="tlFoldBack" type="button"
+                    data-action="tl-fold" data-i18n="today.tl.fold.back"
+                    data-i18n-attr="title,aria-label" data-i18n-skip-text
+                    title="翻回时间轴" aria-label="翻回时间轴"></button>
+          </div>
+        </div>
+        <!-- 翻页投影：翻动时压一层暗影，半程最深、落页即散（由 JS 用 WAAPI 驱动透明度） -->
+        <div class="tl-flipshade" id="tlFlipShade" aria-hidden="true"></div>
+      </div>
 
       <div class="card plain" id="flashBox">
         <textarea class="flash-ta" id="flashTa" placeholder="随手记" data-i18n="today.placeholder.flash" data-i18n-attr="placeholder"></textarea>
@@ -115,27 +160,12 @@
       <div class="hd-pdf" id="pdfBtn" data-i18n="records.action.exportPdf">导出 PDF ↗</div>
     </div>
     <div class="seg" id="recSeg">
-      <button data-v="plan" data-i18n="records.tab.plan">计划</button>
       <button data-v="timeline" class="on" data-i18n="records.tab.timeline">时间轴</button>
       <button data-v="month" data-i18n="records.tab.month">月历</button>
       <button data-v="item" data-i18n="records.tab.item">项目</button>
       <button data-v="diet" id="dietSegBtn" style="display:none" data-i18n="records.tab.diet">饮食</button>
     </div>
     <div class="pad">
-      <div id="vPlan" style="display:none">
-        <div class="card plain">
-          <div class="field-l" data-i18n="records.field.date">给哪一天</div>
-          <div class="plan-pick" id="planQuick"></div>
-          <input class="plan-date" id="planDate" type="date">
-          <div class="inline-add" style="margin-top:6px">
-            <input id="planInput" placeholder="那天要做什么" data-i18n="records.placeholder.planInput" data-i18n-attr="placeholder" maxlength="30">
-            <button class="ok" id="planAddBtn" data-i18n="common.action.add">加上</button>
-          </div>
-        </div>
-        <div class="sec"><span class="sec-t" data-i18n="records.section.plans">定好的事</span><span class="sec-line"></span><span class="sec-a" id="planToggleDone" data-i18n="common.action.showDone">显示已完成</span></div>
-        <div id="planList"></div>
-      </div>
-
       <div id="vTimeline">
         <div class="chips" id="tlFilter" style="margin-bottom:12px"></div>
         <div id="tlWrap" class="tl"></div>
@@ -290,6 +320,7 @@
 <script src="core/config-io.js"></script>
 <script src="core/cloud-backup.js"></script>
 <script src="core/auth.js"></script>
+<script src="pages/timeline.js"></script>
 <script src="pages/today.js"></script>
 <script src="pages/decide.js"></script>
 <script src="pages/records.js"></script>

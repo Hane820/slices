@@ -46,7 +46,8 @@
  * 勾选后不会消失：加 .done 变灰划线，并排到列表下方（JS 排序）
  * .task 本身是整行的点击热区
  * ===== */
-.task{display:flex;align-items:flex-start;gap:12px;padding:14px 0;cursor:pointer;position:relative}
+.task{display:flex;align-items:flex-start;gap:12px;padding:14px 0;cursor:pointer;position:relative;
+  -webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .task+.task{border-top:1px solid var(--line2)}
 /* 左侧圆形勾选圈，21px；勾中时 .on 变主色并弹一下（见下条 pop 动画） */
 .check{
@@ -344,3 +345,370 @@
 /* 番茄钟结束自动勾掉某条待办时，那一行闪一下主色（JS 加 260ms 后移除） */
 .task.pomo-hit{animation:pomoHit .24s var(--ease) 1}
 @keyframes pomoHit{0%{background:transparent}45%{background:var(--sage-l)}100%{background:transparent}}
+
+/* ===== 10. 今天的安排：双栏时间轴（可左右切日期）=====
+ * 位置：今日页「今天的安排」卡片（#schWrap）内，替代原一行一场的列表。
+ * 结构：卡片头（标题 + ‹今天›）→ 工具行 → 提示行 → 滚动容器（.tl-scroller，内部 0:00–24:00 全轴）
+ *       → .tl-grid 三列（小时刻度 | 计划栏 | 实际栏）+ 只在今天出现的当前线。
+ * 颜色约定：计划=陶土橙（--clay），实际=青绿（--accent），冲突/溢出=红（--err）。
+ * 日期切换动画：tlShiftDate 给卡片加 .is-shift，下面 .tl-scroller 的 200ms 淡出/位移就是它。
+ * 拖动手感：吸附 5 分钟；拖动中 .is-dragging 抬起阴影，压到别人 .is-conflict 变红。
+ * ===== */
+/* 卡片头：标题随日期变（今天=今天的安排，其他=11.30 周一）；‹ 今天 › 是桌面端切换入口。
+   想调节奏就改 .tl-head 的 margin；想改按钮大小就改 .tl-navbtn 的 padding/字号。 */
+.sch-card{margin-top:28px}   /* 补回原 .sec 的上间距 */
+.tl-head{display:flex;align-items:center;gap:10px;margin:2px 2px 14px}
+.tl-head-t{flex:1;font-family:var(--serif);font-size:calc(21px * var(--ui-scale));
+  letter-spacing:1.5px;color:var(--ink);font-weight:700;white-space:nowrap}
+.tl-nav{display:flex;align-items:center;gap:5px}
+.tl-navbtn{border:1px solid var(--line);background:var(--paper);border-radius:999px;
+  min-width:28px;height:26px;padding:0 7px;font-family:inherit;font-size:14px;
+  color:var(--ink2);cursor:pointer;line-height:1}
+.tl-navbtn.is-today{font-size:11px;color:var(--clay);border-color:var(--clay-l)}
+.tl-navbtn:active{background:var(--clay-l);color:var(--clay-d, var(--clay))}
+/* 小时刻度列：今天可点一下回到现在（原胶囊按钮已移除）。
+   光标/悬停变色给可点提示；两栏空白处新建、事件块单击设置都不受影响。 */
+.tl-hours.is-now{cursor:pointer}
+.tl-hours.is-now:hover .tl-hl{color:var(--clay)}
+/* 待办长按拖入：跟随指针的幽灵卡 + 计划栏落点高亮 */
+.tl-dnd-ghost{position:fixed;z-index:999;transform:translate(-50%,-130%);pointer-events:none;
+  background:var(--clay);color:#fff;font-size:11.5px;font-weight:600;padding:5px 10px;
+  border-radius:8px;box-shadow:var(--sh2);max-width:180px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-lane.is-droptarget{box-shadow:inset 0 0 0 1.6px var(--clay)}
+.tl-dnd-ghost.is-over{background:var(--clay-d, var(--clay));transform:translate(-50%,-130%) scale(1.06)}
+/* 待办行禁掉长按选中/放大镜，长按留给「拖入时间轴」 */
+/* 操作提示一行小字，看完不碍事 */
+.tl-hint{font-size:10.5px;color:var(--ink3);padding:0 2px 8px;line-height:1.5}
+/* 滚动容器：轴高 24h × 0.8px/min = 1152px；今天进页面由 JS 滚到"现在"。
+   touch-action:pan-y 把横向手势留给日期切换，纵向仍交给浏览器滚动。 */
+.tl-scroller{overflow-y:auto;max-height:430px;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;border-top:1px solid var(--line2);touch-action:pan-y;
+  /* 滚动条往卡片边靠 11px：用负 margin 扩到边框附近，再用同值 padding 把内容右缘留在原位 */
+  margin-right:-11px;padding-right:11px;
+  scrollbar-width:thin;scrollbar-color:rgba(57,45,39,.22) transparent;
+  transition:opacity .2s var(--ease),transform .2s var(--ease)}
+/* 日期切换的 200ms 轻过渡：JS 临时加 .is-shift，想更明显就调这里的位移 */
+.sch-card.is-shift .tl-scroller{opacity:.35;transform:translateX(10px)}
+/* 三列布局：计划栏 | 小时刻度 | 实际栏——刻度居中，两栏共用同一把尺子。
+   想改列宽就调中间的 44px（手机上 32px），想改栏间距就调 gap 的 10px。 */
+.tl-grid{position:relative;display:grid;grid-template-columns:1fr 44px 1fr;gap:0 10px;
+  height:1152px;min-width:0}
+/* 小时刻度列：用 order 排到两栏中间；标签绝对定位到对应分钟，单数小时 .minor 淡显示 */
+.tl-hours{position:relative;order:2}
+.tl-hl{position:absolute;left:50%;transform:translate(-50%,-50%);font-size:10px;
+  color:var(--ink3);font-variant-numeric:tabular-nums}
+.tl-hl.minor{opacity:.45}
+/* 两条栏：横向小时线用背景渐变画（1px/48px），块绝对定位其上。
+   order 让计划（左）与实际（右）分列刻度两侧。 */
+.tl-lane{position:relative;border-radius:10px;overflow:hidden;
+  background-image:linear-gradient(var(--line2) 1px,transparent 1px);
+  background-size:100% 48px}
+.tl-lane.is-plan{order:1}
+.tl-lane.is-actual{order:3}
+.tl-lane.is-plan{background-color:rgba(247,228,217,.34)}   /* 计划栏底：陶土橙极淡 */
+.tl-lane.is-actual{background-color:rgba(232,241,235,.4)}  /* 实际栏底：青绿极淡 */
+/* 空态文案：栏正中偏上一行小字 */
+.tl-empty{position:absolute;top:38%;left:8px;right:8px;font-size:10.5px;
+  color:var(--ink3);line-height:1.6;pointer-events:none}
+/* ===== 时间块 =====
+ * 实体块=低饱和半透明的淡色块 + 深色字（参考图风格）；模板块=虚线边+底色压淡；
+ * 已完成计划：整块褪色+划线；计时中 .is-running：描一圈同色边+呼吸点。
+ * 双击块打开块设置：红/黄/蓝三色同饱和度(42%)、同亮度(64%)，只换色相；
+ * 想调整颜色就改 --tl-red/--tl-yellow/--tl-blue 的 hue（第一个数），饱和度亮度三色保持一致。
+ * 想调整块浓淡：改下面 color-mix 的百分比（数越小越淡）和 opacity（数越小越透）。 */
+:root{
+  --tl-red:hsl(8 42% 64%);
+  --tl-yellow:hsl(45 42% 64%);
+  --tl-blue:hsl(210 42% 64%);
+}
+/* 桌面鼠标：整块可拖（cursor:grab 提示），手机上仍是 pan-y 让页面照常滚动 */
+.tl-block{position:absolute;left:5px;right:5px;border-radius:8px;padding:4px 6px 4px 16px;
+  color:var(--ink);opacity:.88;cursor:grab;overflow:hidden;
+  user-select:none;-webkit-user-select:none;touch-action:pan-y}
+.tl-block.is-plan{background:var(--clay);background:color-mix(in srgb, var(--clay) 76%, white)}
+.tl-block.is-tpl{background:transparent;border:1.2px dashed var(--clay);color:var(--clay);
+  background-color:rgba(247,228,217,.28)}
+.tl-block.is-actual{background:var(--accent);background:color-mix(in srgb, var(--accent) 76%, white)}
+/* 用户自选色：覆盖上面的主题默认色；计划块/实际块各选各的，模板块用同色相的浅底+虚线边 */
+.tl-block.tl-c-red{background:var(--tl-red)}
+.tl-block.tl-c-yellow{background:var(--tl-yellow)}
+.tl-block.tl-c-blue{background:var(--tl-blue)}
+.tl-block.is-tpl.tl-c-red{background-color:hsl(8 42% 92%);border-color:var(--tl-red);color:var(--tl-red)}
+.tl-block.is-tpl.tl-c-yellow{background-color:hsl(45 42% 92%);border-color:var(--tl-yellow);color:var(--tl-yellow)}
+.tl-block.is-tpl.tl-c-blue{background-color:hsl(210 42% 92%);border-color:var(--tl-blue);color:var(--tl-blue)}
+.tl-block.is-done{opacity:.45}
+.tl-block.is-done .tl-bt{text-decoration:line-through}
+.tl-block.is-running{box-shadow:inset 0 0 0 1.5px var(--accent-d)}
+.tl-block.is-conflict{box-shadow:inset 0 0 0 1.8px var(--err)}
+.tl-block.is-overflow{box-shadow:inset 0 0 0 1.8px var(--warn)}
+.tl-block.is-dragging{opacity:.72;z-index:5;box-shadow:var(--sh2)}
+/* 块内文字：标题一行不够省略，时间小字第二行 */
+.tl-bt{font-size:11.5px;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-bs{font-size:9.5px;opacity:.85;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl-run{font-size:9.5px;opacity:.9}
+/* ▶ / ■ 计时钮：右上角只要一个三角形/方块字形，取消圆形底色，不跟文字挤。
+   字形用白色 + 轻阴影，压在浅色块上也看得清；想换大小改 font-size，想换颜色改 color。 */
+.tl-go{position:absolute;top:3px;right:3px;width:17px;height:17px;
+  border:none;background:none;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35);
+  font-size:11px;line-height:1;
+  cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+.tl-go.is-stop{color:#fff}
+/* 双击块后的「块设置」色卡：默认=主题双色，红/黄/蓝=同饱和亮度三色相；is-on 表示当前选中 */
+.tl-swatches{display:flex;gap:8px;flex-wrap:wrap}
+.tl-sw{display:flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--paper);
+  border-radius:999px;padding:4px 9px 4px 5px;font-family:inherit;font-size:11px;color:var(--ink2);cursor:pointer}
+.tl-sw i{width:17px;height:17px;border-radius:50%;display:block;flex:none}
+.tl-sw.is-default i{background:linear-gradient(135deg,var(--clay) 50%,var(--accent) 50%)}
+.tl-sw.is-red i{background:var(--tl-red)}
+.tl-sw.is-yellow i{background:var(--tl-yellow)}
+.tl-sw.is-blue i{background:var(--tl-blue)}
+.tl-sw.is-on{border-color:var(--clay);box-shadow:0 0 0 2px var(--clay-l);color:var(--ink)}
+/* 快捷时长：编辑弹层「快捷（分钟）」一行的小胶囊，点一下即填进时长框并算出另一端。
+   .is-on = 当前选中的档位；想调松紧改 padding/gap，想换选中色改下面 --clay 系列。 */
+.tl-durquick{display:flex;align-items:center;gap:10px;margin:-2px 0 2px}
+.tl-durbtns{display:flex;flex-wrap:wrap;gap:6px}
+.tl-durbtn{border:1px solid var(--line2);background:var(--paper2);color:var(--ink2);
+  border-radius:999px;padding:5px 12px;font-family:inherit;font-size:12px;
+  font-variant-numeric:tabular-nums;cursor:pointer;line-height:1.2}
+.tl-durbtn:active{background:var(--clay-l)}
+.tl-durbtn.is-on{border-color:var(--clay);background:var(--clay-l);
+  color:var(--clay-d, var(--clay));box-shadow:0 0 0 2px var(--clay-l)}
+/* 拖动把手：左侧竖条（桌面+手机通用，整块平移）；上边 .tl-et 改开始、下边 .tl-e 改结束（7px 热区）。
+   手机上只有这三处 touch-action:none，块本体留给页面滚动。
+   注意类名 .tl-hd 不能叫 .tl-h——记录页时间轴的日期行用了 .tl-h，撞名会互相污染 */
+.tl-hd{position:absolute;left:0;top:0;bottom:0;width:11px;cursor:grab;touch-action:none}
+.tl-hd::after{content:"";position:absolute;left:4px;top:20%;bottom:20%;width:2.5px;
+  border-radius:2px;background:currentColor;opacity:.35}
+.tl-et{position:absolute;left:0;right:0;top:0;height:7px;cursor:ns-resize;touch-action:none}
+.tl-e{position:absolute;left:0;right:0;bottom:0;height:7px;cursor:ns-resize;touch-action:none}
+/* 当前时间线：只有今天画。按需求只留一条 2.5px 陶土红线——
+   已去掉时间标签和圆点；想调粗细改 border-top，想调颜色改 --clay。 */
+.tl-now{position:absolute;left:6px;right:0;border-top:2.5px solid var(--clay);
+  pointer-events:none;z-index:4}
+
+/* ===== 手机（<560px）：沿用「计划 | 刻度 | 实际」三列，刻度列收窄到 32px 只显示偶数小时 ===== */
+@media(max-width:560px){
+  .tl-grid{grid-template-columns:1fr 32px 1fr;gap:0 5px;height:1152px}
+  .tl-hl.minor{display:none}                 /* 手机上单数小时直接藏，更清爽 */
+  .tl-scroller{max-height:400px}
+  .tl-now{left:0;right:0}
+  .tl-block{padding-left:13px}
+  .tl-bt{font-size:10.5px}
+  .tl-bs{font-size:9px}
+}
+
+/* ===== 11. 「今天的安排」双视图卡片（原地双面翻页：时间轴 ↔ 绿色文字版）=====
+ * 结构：#schWrap > .sch-flip > (.sch-front 时间轴 | .sch-back 绿色清单)
+ *      .sch-flip 就是“这张纸”：transform-origin:50% 50%（纸面中轴），
+ *      从 rotateX(0) 转到 rotateX(-180deg)，正面转走、背面转正，是一张纸翻过去，不是两个容器淡入淡出。
+ *      注意轴必须在中线：绕底边转 180° 会把整张纸翻到铰链下方，卡片会“被推走”而不是原地翻面。
+ *      .sch-front / .sch-back 各自 backface-visibility:hidden，同一时刻只看到一面；
+ *      背面预先 rotateX(180deg)，翻到底时正好正对用户。
+ * 常驻节点：时间轴内容由 renderSchedule() 生成到 #schFront；#tlPlanView 在 #schBack 里，两者都不重建。
+ *          因此选中日期、滚动位置、计时中的块和 30s 轮询状态在翻页前后原样保留。
+ * 切-view：JS 只给 #schWrap 加/去 .is-text（CSS 负责 3D 过渡），再压一层 .tl-flipshade 投影。
+ *
+ * 【想改哪里就找哪条】
+ * · 翻页速度：.sch-card 的 --tl-flip-ms（默认 900ms）；today.js 的 TL_FLIP_MS 必须同步改。
+ * · 翻页手感：.sch-card 的 --tl-flip-ease（默认 cubic-bezier(.2,.7,.2,1)，先快、中段匀速、末段收住）。
+ * · 翻页景深：.sch-card 的 perspective（默认 1500px，1200–1600 最自然，越小越夸张）。
+ * · 翻页轴：.sch-flip 的 transform-origin（默认 50% 50% = 纸面中轴；改成 50% 100% 会让纸翻到卡片下方）。
+ * · 卡片加长：.sch-front 的 padding-bottom（默认 30px，手机 28px）。
+ * · 绿色背景：.sch-card 的 --tl-text-green / --tl-text-green-d（默认 #5E9E7A / #4E8B68，
+ *   与首页绿色书签 .deck-bookmark 同色；取色自用户给的截图）。
+ * · 翻页按钮大小：.tl-fold 的 width / height（默认 72×22px 扁三角，手机 60×18px）。
+ * · 翻页按钮位置：.tl-fold 的 left:50% + translateX(-50%) 居中；正面 bottom:-1px 贴下沿，
+ *   背面 .is-back 用 top:-1px 贴上沿。两面的三角各长在自己纸上（#tlFold 在正面、#tlFoldBack 在背面），
+ *   随纸一起翻，所以翻页途中不会和纸分离——不要再加 JS 位移去追边缘。
+ * · 翻页按钮贴边：±1px 压过纸的 1px 边框，避免三角与纸张外沿之间出现发丝缝。
+ * · 翻页按钮形状：正面 clip-path:polygon(0 100%,100% 100%,50% 0) 尖朝上；
+ *   背面 .is-back 用 polygon(0 0,100% 0,50% 100%) 尖朝下（背面与纸张的旋转相抵，绿色页是正着的）。
+ * · 翻页按钮颜色：.tl-fold 的 background（正面 --tl-text-green，背面 .is-back 用 #fff）。
+ * · 翻页投影：.tl-flipshade 的 height / background 渐变，透明度关键帧在 today.js 的 tlPlayFlipShade。
+ * · 滚动条：.tl-scroller / .tl-planview 的 margin-right / right + padding-right 控制离纸边的距离；
+ *   下面的 ::-webkit-scrollbar-* 控制粗细、颜色和无箭头，Firefox 走 scrollbar-width/color。
+ */
+/* 卡片宿主：只做定位和 3D 透视，纸的底色/描边/阴影/内边距都下沉到正反面两层。
+   这样翻起来的是“整张纸”，而宿主只负责给翻页提供景深舞台。 */
+.sch-card{
+  --tl-text-green:#5E9E7A;        /* 文字版整纸绿色：与首页书签同色，取自用户截图 */
+  --tl-text-green-d:#4E8B68;      /* 同色系深一档：背面边框用 */
+  --tl-flip-ms:900ms;             /* 翻页时长：JS 的 TL_FLIP_MS 必须同步改 */
+  --tl-flip-ease:cubic-bezier(.2,.7,.2,1);   /* 参考稿推荐：起手快、中段匀、落页收住 */
+  position:relative;
+  padding:0;border:0;background:transparent;box-shadow:none;
+  perspective:1500px;             /* 翻页景深：越小越夸张；卡片较高，1500 能压住中段放大 */
+  transition:none;                /* 纸张自己动，宿主不参与位移/阴影过渡 */
+}
+/* 宿主自身不再有纸面，原来的悬停上浮/描边也一并取消，避免和 3D 翻页打架 */
+.sch-card:hover{transform:none;box-shadow:none;border-color:transparent}
+/* 翻页中把整张卡抬到上层：掀起的纸会越过卡片上沿，不能被后面的卡片压住 */
+.sch-card.is-flipping{z-index:30}
+/* 翻页中不接受点击：避免半程重复触发（JS 的 tlFlipping 是逻辑锁，这里是手感锁） */
+.sch-card.is-flipping .sch-flip{pointer-events:none}
+
+/* 这张“纸”：双面翻页，不是淡入淡出。
+   转轴必须过纸面的水平中线（50% 50%）：只有中轴转 180° 才会把矩形映回原位。
+   若把轴放在底边，转 180° 后整张纸会落到铰链下方（也就是卡片以下），看起来像被推走，
+   所以这里用中轴——纸的上半部分往后倒、下半部分朝前抬，翻完背面正好占住原来的位置。 */
+.sch-flip{
+  position:relative;
+  transform-style:preserve-3d;-webkit-transform-style:preserve-3d;
+  transform-origin:50% 50%;       /* = 纸面中轴，保证原地翻面不位移 */
+  transition:transform var(--tl-flip-ms) var(--tl-flip-ease);
+  will-change:transform;
+}
+/* 翻到背面：正面转走、背面转正；两个方向都是同一个动作，只是正放/倒放 */
+.sch-card.is-text .sch-flip{transform:rotateX(-180deg)}
+
+/* 正反两面共用：圆角 + 只显示朝向用户的那一面。
+   注意这里不能加 overflow:hidden——两面的翻页三角都要压过 1px 边框贴齐纸沿，
+   一裁就会留下一条发丝缝。内容本身都已缩进 17px，不会跑到圆角外面。 */
+.sch-face{
+  border-radius:var(--r2);
+  backface-visibility:hidden;-webkit-backface-visibility:hidden;
+}
+/* 正面＝时间轴：原来 .card 的背景/描边/阴影/内边距整体搬到这里，静态观感与改造前一致。
+   translateZ(.6px) 只是把正反面错开一丝，避免落页瞬间两面共面闪烁。 */
+.sch-front{
+  position:relative;
+  padding:6px 17px 30px;          /* 6/17 同原 .card；30 是给下沿三角留的位置 */
+  background:var(--paper);border:1px solid var(--line);box-shadow:var(--sh1);
+  transform:translateZ(.6px);
+}
+/* 背面＝绿色文字版：底色换成截图里的 #5E9E7A（整面绿，不是只给清单刷一层）。
+   预先 rotateX(180deg)，纸翻到底时它正好正对用户；未翻页时朝后，被 backface-visibility 藏掉。 */
+.sch-back{
+  position:absolute;inset:0;color:#fff;
+  background:var(--tl-text-green);border:1px solid var(--tl-text-green-d);box-shadow:var(--sh1);
+  transform:rotateX(180deg) translateZ(.6px);
+  pointer-events:none;            /* 翻页前不可点；.is-text 时由下面这条放开 */
+}
+.sch-card.is-text .sch-back{pointer-events:auto}
+/* 翻页后正面已转到背后，逻辑上仍会命中点击，这里直接禁掉，避免误触时间轴 */
+.sch-card.is-text .sch-front{pointer-events:none}
+/* 绿底上的纯文字统一转白；内层面板里的文字仍走各自的白色系 */
+.sch-card.is-text .sec-t,
+.sch-card.is-text .sec-a,
+.sch-card.is-text .pd-d,
+.sch-card.is-text .pd-w,
+.sch-card.is-text .pd-c,
+.sch-card.is-text .empty{color:#fff}
+.sch-card.is-text .sec-line{background:rgba(255,255,255,.4)}
+
+/* 绿色文字版容器：铺满背面、自己滚动；top 多留 26px 给上沿朝下的三角，避免压住标题行。
+   右边只留 6px 让滚动条贴着纸边，padding-right 把内容右缘仍拉回原来的 17px。 */
+.tl-planview{
+  position:absolute;left:17px;right:6px;top:26px;bottom:34px;z-index:6;
+  overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  padding-right:11px;
+  scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.42) transparent;
+}
+/* 两条滚动条统一美化：6px 细圆条、透明轨道、无上下箭头。
+   时间轴用暖灰半透明（贴浅色底），绿色清单用白色半透明（贴绿底）；
+   想调粗细改下面 ::-webkit-scrollbar 的 width，想调颜色改 thumb 的 background。 */
+.tl-scroller::-webkit-scrollbar,
+.tl-planview::-webkit-scrollbar{width:6px;height:6px}
+.tl-scroller::-webkit-scrollbar-track,
+.tl-planview::-webkit-scrollbar-track{background:transparent}
+.tl-scroller::-webkit-scrollbar-thumb{
+  background:rgba(57,45,39,.22);border-radius:999px;
+  border:1px solid transparent;background-clip:padding-box;
+}
+.tl-planview::-webkit-scrollbar-thumb{
+  background:rgba(255,255,255,.42);border-radius:999px;
+  border:1px solid transparent;background-clip:padding-box;
+}
+.tl-scroller::-webkit-scrollbar-thumb:hover{background:rgba(57,45,39,.34)}
+.tl-planview::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.62)}
+/* 隐藏 Windows/Chrome 默认的上下三角箭头，避免截图里那种突兀的灰块 */
+.tl-scroller::-webkit-scrollbar-button,
+.tl-planview::-webkit-scrollbar-button{display:none;width:0;height:0}
+.tl-scroller::-webkit-scrollbar-corner,
+.tl-planview::-webkit-scrollbar-corner{background:transparent}
+/* 原「计划快速添加」+「定好的事」一起搬进卡片：
+   绿底上不再刷白块——快速添加卡和分组小卡都透明，只留一圈很淡的白色描边维持层级；
+   卡片内的标签、输入框、按钮、计划文字统一改白/半透明白，保证在绿底上仍然清楚。 */
+/* 快速添加卡默认收起，只由标题旁的加号展开；加完计划 JS 会移除 .is-adding 自动收起 */
+.tl-planview .plan-quick{display:none;margin:0 0 4px;padding:16px;background:transparent;border:1px solid rgba(255,255,255,.24)}
+.tl-planview.is-adding .plan-quick{display:block}
+/* 快速添加区：标签、快捷日期、日期输入、文本框和「加上」都跟绿底适配 */
+.tl-planview .field-l{color:rgba(255,255,255,.75)}
+.tl-planview .chip{border-color:rgba(255,255,255,.45);color:rgba(255,255,255,.9)}
+.tl-planview .chip:hover{background:rgba(255,255,255,.14)}
+.tl-planview .chip.on{background:var(--sage);border-color:var(--sage);color:#fff}
+.tl-planview .plan-date{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}
+.tl-planview .plan-date::-webkit-calendar-picker-indicator{filter:invert(1);opacity:.75}
+.tl-planview .inline-add input{color:#fff}
+.tl-planview .inline-add input::placeholder{color:rgba(255,255,255,.6)}
+.tl-planview .inline-add .ok{color:#fff}
+/* 标题旁的加号：小圆钮，展开后旋转 45° 变成 ×，兼作收起入口。
+   想把按钮调大改 width/height，想换绿底对比改 background/color。 */
+.tl-plan-add{
+  flex:0 0 auto;width:24px;height:24px;border-radius:50%;padding:0;
+  border:1px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:#fff;
+  font-family:inherit;font-size:15px;line-height:1;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .2s var(--ease),transform .2s var(--ease),color .2s var(--ease);
+}
+.tl-plan-add:hover{background:rgba(255,255,255,.3)}
+.tl-plan-add:active{transform:scale(.9)}
+.tl-planview.is-adding .tl-plan-add{background:#fff;color:var(--tl-text-green-d);transform:rotate(45deg)}
+.tl-planview .sec{margin:18px 0 12px}
+.tl-planview .sec-line{background:rgba(255,255,255,.4)}
+.tl-planview .sec-a{color:var(--accent-d)}
+/* 日期分组小卡：去白底、留淡白描边；行内文字/勾选圈/删除键都改成绿底可读的白色系 */
+.tl-planview .pd-card{background:transparent;border:1px solid rgba(255,255,255,.24)}
+.tl-planview .pd-row+.pd-row{border-top-color:rgba(255,255,255,.2)}
+.tl-planview .pd-t{color:#fff}
+.tl-planview .pd-n{color:rgba(255,255,255,.68)}
+.tl-planview .pd-check{border-color:rgba(255,255,255,.6)}
+.tl-planview .pd-row.is-done .pd-t{color:rgba(255,255,255,.55)}
+.tl-planview .pd-x{color:rgba(255,255,255,.7)}
+/* 翻页投影：纸掀起时在页面上压一层暗影，半程最深、落页散尽。
+   只负责“看起来有厚度”，透明度关键帧由 JS 的 tlPlayFlipShade 用 WAAPI 驱动，
+   想改影子范围改 height，想改浓淡改下面渐变里的透明度。 */
+.tl-flipshade{
+  position:absolute;left:0;right:0;bottom:0;height:78%;z-index:5;
+  pointer-events:none;opacity:0;border-radius:var(--r2);
+  background:linear-gradient(to top,rgba(57,45,39,.30),rgba(57,45,39,.10) 46%,rgba(57,45,39,0));
+}
+/* 内折三角：正反两面各长一个，都贴在自己那面纸的边缘。
+   —— 正面（白纸）绿色三角，贴下沿、尖朝上；
+   —— 背面（绿纸）白色三角，贴上沿、尖朝下（背面自身转了 180°，与纸张的 -180° 相抵，
+      绿色页最终是正着的，所以按正常方向写就行）。
+   两个三角都是纸张的子节点，随纸一起翻，翻页途中绝不会和纸分离。
+   尺寸是宽 72 / 高 22 的扁钝角三角形；±1px 压过纸的 1px 边框，底边与纸沿齐平。 */
+.tl-fold{
+  position:absolute;left:50%;bottom:-1px;width:72px;height:22px;z-index:8;
+  border:0;padding:0;cursor:pointer;
+  background:var(--tl-text-green);
+  clip-path:polygon(0 100%,100% 100%,50% 0);
+  filter:drop-shadow(0 -2px 4px rgba(31,70,49,.28));
+  transform:translateX(-50%);
+  -webkit-tap-highlight-color:transparent;
+  transition:filter .2s var(--ease);
+}
+/* 背面的三角：白色、改贴上沿、尖朝下，阴影翻到下方，像从绿纸里折出来 */
+.tl-fold.is-back{
+  top:-1px;bottom:auto;background:#fff;
+  clip-path:polygon(0 0,100% 0,50% 100%);
+  filter:drop-shadow(0 2px 4px rgba(31,70,49,.32));
+}
+.tl-fold:hover{filter:drop-shadow(0 -3px 6px rgba(31,70,49,.4))}
+.tl-fold.is-back:hover{filter:drop-shadow(0 3px 6px rgba(31,70,49,.4))}
+.tl-fold:active{filter:brightness(.92)}
+/* 减少动态效果的用户：翻页瞬间完成（不做 3D 过渡），投影直接关掉，功能完全一样。 */
+@media(prefers-reduced-motion:reduce){
+  .sch-flip,.tl-fold{transition-duration:.01ms!important}
+  .tl-flipshade{display:none}
+}
+/* 手机（<560px）：纸的下内边距收 2px，翻页三角缩到 60×18px 保证好点又不挡内容；
+   文字版左右内边距跟时间轴一起收窄，分组行略微压紧，避免横向溢出。 */
+@media(max-width:560px){
+  .sch-front{padding:6px 17px 28px}
+  .tl-fold{width:60px;height:18px}
+  .tl-planview{left:12px;right:6px;top:22px;bottom:32px;padding-right:6px}
+  .tl-planview .pd-row{padding:11px 0}
+}

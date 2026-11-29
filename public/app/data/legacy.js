@@ -72,11 +72,17 @@
     },
     schedule: {
       required: { id: 'string', title: 'string' },
-      optional: { start: 'time', end: 'time', place: 'string', date: 'dateEmpty', weekday: 'number|null' }
+      optional: { start: 'time', end: 'time', place: 'string', date: 'dateEmpty', weekday: 'number|null', color: 'string' }
     },
     plans: {
       required: { id: 'string', title: 'string', date: 'date' },
-      optional: { done: 'boolean', note: 'string', createdAt: 'ms', weekday: 'number|null', doneAt: 'dateEmpty', doneTime: 'time' }
+      /* 时间轴字段（B3 新增，全部可选、旧数据不受影响）：
+         pStart/pEnd = 计划起止；aStart/aEnd = 实际起止（aEnd 空串 = 计时中）；
+         status = '' | 'plan' | 'in_progress' | 'done'；srcId = 由模板日程生成的当日副本来源；
+         pColor/aColor = 用户给计划块/实际块单独选的颜色（空串或缺失=主题默认色） */
+      optional: { done: 'boolean', note: 'string', createdAt: 'ms', weekday: 'number|null', doneAt: 'dateEmpty', doneTime: 'time',
+                  pStart: 'time', pEnd: 'time', aStart: 'time', aEnd: 'time', status: 'string', srcId: 'string',
+                  pColor: 'string', aColor: 'string' }
     },
     pens: {
       required: { id: 'string', name: 'string' },

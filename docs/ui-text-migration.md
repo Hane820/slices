@@ -956,3 +956,38 @@ C-211~212 与 C-227~228 合并为 dateMD——均为同文同义合并，遵守�
 `core.js` 75（CSV 导出区 + `小时` 比较值 + 落库兜底 + Toast，全部按审计排除，逐项见复审归类的最终审计表）·
 `boot.js` 73（冻结）。**core.js 的 A 类固定 UI 文案已全部迁移完毕。**
 本批未提交、未推送。
+
+## 21. 附记（B3 时间轴功能的文案增删）2026-11-29
+
+「今天的安排」升级为双栏时间轴（功能开发，非迁移批次），文案账目变动：
+新增 `today.tl.*` 28 个 key（config/today.js）；删除 9 个不再被引用的 key
+（`today.label.scheduleLeft/scheduleLeftMin/now` 3 个旧日程列表遗留 +
+`today.tl.planCol/actualCol/cascadeOn/sheet.asPlan/sheet.asActual/toast.conflict/sheet.startAt/sheet.kind`
+8 个设计稿未落地的 key）。全局 key 636 → 655，引用点 826 → 870+。
+Tooltip 类 title 属性沿用既有惯例（「开始计时/结束计时」保留原文，不迁移）。
+检查器 0 错误 / 1 历史告警，strict 通过。
+
+## 22. 附记（B3 时间轴后续：日期切换 / 计划迁移 / 拖拽修复）2026-11-29
+
+按任务书五个阶段实施，文案账目变动（功能开发，非迁移批次）：
+
+- 新增 `today.tl.*` 7 个 key：`prevDay/nextDay/backToday/empty.actualFuture/
+  menu.toSchedule/menu.toScheduleSub/toast.dndMiss`。
+- 删除 6 个随功能移除而闲置的 key：`today.tl.queueBtn/sheet.queueTitle/
+  sheet.pickTask/toast.overflow`、`common.action.addOne`、`records.tab.plan`。
+- 改写 2 个提示 key：`hint.drag`（补充「待办长按拖进来」）、
+  `empty.plan`（补充「把上面的待办长按拖进来」）。
+- 当前检查器口径：key 678 个、引用点 883 处、0 错误 / 1 历史告警（strict 通过）。
+- 新增 `scripts/timeline-dnd.test.mjs`（24 项状态机测试：6 项待办拖入 + 2 项滚动落点 + 10 项块点击/拖动/滚动 + 3 项计时/分钟数 + 2 项快捷时长 + 1 项回到现在），
+  npm test 清单 282 → 307（另含 `timeline-core.test.mjs` 新增 1 项颜色取值测试）。
+  所有新增 U() key 均为静态字面量，检查器无新增告警。
+- 后续微调：待办拖入/备用入口的计划时长固定 1 小时（原为 `task.duration || 30`）；
+  时间块桌面鼠标可拖本体平移、上边改开始、下边改结束；`hint.drag` 文案同步改写。
+- 双击块 → 块设置：新增 12 个 `today.tl.color.*` key；红/黄/蓝三色同饱和度同亮度，
+  计划块存 `pColor`、实际块存 `aColor`、模板块存日程 `color`（legacy 可选白名单同步扩展，旧数据零迁移）。
+  原双击的完成/撤销入口移入该弹层；单击延后 220ms 以区分双击。
+- 交互再调整：双击不触发（pointerdown preventDefault 吞掉兼容鼠标事件），改为单击直接开块设置，弹层内新增「编辑时间」；块本体 pointerdown 不再 preventDefault，只 stopPropagation。计时 ▶/■ 去掉圆形底色，改为纯字形。
+- Bug 修复：重绘不再无条件滚到「现在」（仅首次/换日期定位），拖完保持原滚动位置；计划块拖动/缩放不再连带改动实际记录，实际块拖动也不倒改计划。单击块（按下未移动）不再触发无意义重绘，避免重建滚动容器后跳到顶端；拖动保存后的重绘则先记住旧 .tl-scroller 的 scrollTop 再原样恢复（tlScrollerEl），只有首次/换日期才重新定位。
+- 快捷时长：编辑弹层「预计时长」下方加 15/30/45/60/90 分钟胶囊快捷档（+1 key today.tl.dur.quick），点一下同步填时长并按已有起点算终点（只有终点则倒推起点），避免 reconcile「起止齐全优先」把时长输入忽略。
+- 「回到现在」胶囊按钮移除：改为今天视图点击小时刻度列（.tl-hours.is-now）触发 tlScrollToNow；非今天不绑定。两栏空白处新建与事件块单击设置不受影响。
+- Bug 修复：实际块「比计划晚 N 分钟」算出 6830 之类的荒唐值——b.s/b.e 在 tlCollect 里已是分钟数，却又过了一遍 TL.toMin（把数字当 HH:MM 解析 ×60）；改为直接用分钟数。

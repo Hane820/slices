@@ -121,6 +121,7 @@ function renderTasks(){
   /* 折叠态与展开态共用同一批节点：这里只按当前状态生成静态结构，
      折叠/展开动作本身不再重建 DOM，改由 setDeckFold 做双向插值。 */
   box.appendChild(buildTaskDeck(t0));
+  tlBindTaskDnd();   /* 待办长按拖入时间轴；容器级委托只绑一次 */
 }
 
 /* 一个分类 = 一张卡 */
@@ -490,6 +491,19 @@ function onAppClick(e){
     case 'add-ok':        commitInline(); return;
     case 'add-cancel':    cancelInline(); return;
     case 'fold-tasks':    toggleTasksFold(); return;
+    case 'tl-fold':       tlTogglePlanView(); return;
+    case 'plan-add-open':
+      var pv = $('tlPlanView'), addBtn = $('planAddOpen'), adding = false;
+      if(pv){
+        adding = !pv.classList.contains('is-adding');
+        if(adding) pv.classList.add('is-adding'); else pv.classList.remove('is-adding');
+      }
+      if(addBtn) addBtn.setAttribute('aria-expanded', adding ? 'true' : 'false');
+      if(adding){
+        var planInp = $('planInput');
+        if(planInp) setTimeout(function(){ planInp.focus(); }, 0);
+      }
+      return;
     case 'deck-open':     unfoldTasks(); return;
     case 'group-all':
       card = hit.closest('.tcard');
@@ -596,6 +610,10 @@ function openTaskActions(t){
       t.done[TODAY()] = 2; save(function(){ toastCfg('taskSkippedToday'); }); closeSheet(); renderTasks();
     });
   }
+  /* 拖拽之外的备用入口：一键把待办复制到当前查看日期（原待办保留） */
+  row(U('today.tl.menu.toSchedule'), U('today.tl.menu.toScheduleSub'), function(){
+    closeSheet(); tlAddFromTask(t);
+  });
   row(U('today.action.delete'), U('today.menu.deleteSub'), function(){
     confirmBox(U('today.confirm.deleteTaskTitle', { name: t.title }), U('today.confirm.deleteTaskBody'), function(){
       S.tasks = S.tasks.filter(function(x){ return x.id !== t.id; });
@@ -996,13 +1014,17 @@ function addPlan(){
   });
   save(function(){ toastCfg('planAdded', { date: countdownText(planDateDraft) }); });
   inp.value = '';
+  /* 加完就收起标题旁的快速添加卡，回到干净的清单视图 */
+  var pv = $('tlPlanView'), addBtn = $('planAddOpen');
+  if(pv) pv.classList.remove('is-adding');
+  if(addBtn) addBtn.setAttribute('aria-expanded', 'false');
   renderPlan(); renderTasks(); renderRemind();
 }
 function togglePlanDone(p){
   p.done = !p.done;
   if(p.done){ p.doneAt = TODAY(); p.doneTime = nowHHMM(); } else { delete p.doneAt; delete p.doneTime; }
   save(function(){ toastCfg(p.done ? 'planDone' : 'planUndone'); });
-  renderPlan(); renderTasks(); renderRemind();
+  renderPlan(); renderTasks(); renderRemind(); renderSchedule();
 }
 function openPlanEdit(p){
   var body = openSheet(
@@ -1092,58 +1114,893 @@ function openPlanActions(p){
   }, true);
 }
 
-/* ==================== 今日：日程 ==================== */
-function todaySchedule(){
-  var d = new Date();
-  var wd = d.getDay();
-  var rk = realToday();
+/* ==================== 今日：日程（双栏时间轴） ====================
+   计划栏（陶土橙）与实际栏（青绿）数据独立：
+   · 计划 = plan 条目的 pStart/pEnd（+ 当天匹配的模板日程，虚线块）
+   · 实际 = 同一条目的 aStart/aEnd（计时中 status='in_progress'，块拉到当前线）
+   纯逻辑在 pages/timeline.js（TL 命名空间）；本文件只做渲染、交互和持久化。 */
+var TL_PX = 0.8;              /* 每分钟像素数：一小时 48px，想调疏密改这里 */
+var TL_SNAP = 5;              /* 拖动吸附粒度（分钟） */
+var tlDrag = null;            /* 拖动中状态；渲染函数看到它就跳过整体重绘 */
+var tlTimer = null;           /* 30s 轮询：推进当前线与计时中的块 */
+/* 正在查看的日期（YYYY-MM-DD）。null = 今天；切换只改变这个视图状态，不动任何记录。 */
+var tlViewDate = null;
+/* 只在「换日期/首次打开」时自动滚轴：拖动、勾选、30s 轮询等重绘都保持用户当前位置 */
+var tlLastScrolledDate = null;
+/* 当前滚动容器引用：重绘会销毁重建它，先记下 scrollTop 再原样放回，
+   否则每次拖动保存都会把视口弹回顶端（看起来像"莫名跳转"）。 */
+var tlScrollerEl = null;
+/* 卡片双视图状态：false=时间轴，true=绿色文字版（定好的事）。
+   切换只改卡片 class，不重建时间轴；日期、滚动位置、计时状态都原样留着。 */
+var tlPlanViewOn = false;
+function tlDate(){ return tlViewDate || TODAY(); }
+function tlIsToday(){ return tlDate() === TODAY(); }
+/* YYYY-MM-DD 字典序即时间序：过去 < 今天 < 未来 */
+function tlIsFuture(){ return tlDate() > TODAY(); }
+function tlShiftDate(delta){
+  var box = $('schWrap');
+  if(box){ box.classList.add('is-shift'); setTimeout(function(){ box.classList.remove('is-shift'); }, 200); }
+  tlViewDate = delta === 0 ? null : addDays(tlDate(), delta);   /* 0 = 回到今天 */
+  renderSchedule();
+}
+
+/* 纸面中轴翻页：时间轴 ↔ 绿色文字版双向切换。
+   纸张（#schFlip）绕中轴转 -180°：正面时间轴转走、背面绿色清单转正，两个方向是同一个动作。
+   两面的翻页三角都长在纸上（#tlFold / #tlFoldBack），跟着纸一起转，不再需要 JS 算位移。
+   这里只做三件事：切 .is-text 让 CSS 走 3D 过渡、压一层翻页投影、翻页中锁住重复点击。
+   时间轴 DOM 不重建，日期 / 滚动位置 / 计时状态原样保留。 */
+var TL_FLIP_MS = 900;      /* 翻页时长（毫秒）：与 today.css 的 --tl-flip-ms 保持一致 */
+var tlFlipping = false;    /* 翻页中：忽略重复点击，翻完自动放开 */
+function tlTogglePlanView(){
+  var box = $('schWrap');
+  if(!box || tlFlipping) return;
+  var toText = !tlPlanViewOn;
+  var pv = $('tlPlanView');
+
+  /* 状态一步到位：CSS 的 transform 过渡负责“翻”，这里不做任何关键帧动画 */
+  if(toText) box.classList.add('is-text'); else box.classList.remove('is-text');
+  tlPlanViewOn = toText;
+  if(toText){
+    renderPlan();
+    if(pv) pv.scrollTop = 0;      /* 每次翻开都从清单顶部看起 */
+  }
+  tlPlayFlipShade(box);
+}
+
+/* 翻页投影 + 翻页锁：只在真浏览器支持 Web Animations 时启用；
+   假 DOM、或用户勾了「减少动态效果」时直接跳过，功能照常。 */
+function tlPlayFlipShade(box){
+  var shade = $('tlFlipShade');
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if(reduce || !shade || !shade.animate || !box.classList) return;
+  tlFlipping = true;
+  box.classList.add('is-flipping');
+  var unlock = function(){
+    tlFlipping = false;
+    box.classList.remove('is-flipping');
+  };
+  var a = shade.animate([
+    { opacity: 0 },
+    { opacity: .45, offset: .5 },   /* 半程纸面侧对光源，影子最深 */
+    { opacity: 0 }
+  ], { duration: TL_FLIP_MS, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  a.onfinish = unlock;
+  setTimeout(unlock, TL_FLIP_MS + 80);   /* 兜底：动画被打断也一定解锁 */
+}
+
+/* 指定日期的模板日程（按每周几或指定日期匹配）——
+   查看非今天时也按那天的星期投影，模板本体不写入 plans */
+function scheduleFor(date){
+  var d = parse(date), wd = d.getDay();
   return S.schedule.filter(function(s){
-    if(s.date) return s.date === rk;
+    if(s.date) return s.date === date;
     return s.weekday != null && +s.weekday === wd;
   }).sort(function(a,b){ return (a.start||'').localeCompare(b.start||''); });
 }
+function todaySchedule(){ return scheduleFor(TODAY()); }
+
+/* 一次渲染所需的全部块数据：计划列与实际列分开收集 */
+function tlCollect(){
+  var t0 = tlDate();                         /* 按当前查看日期过滤，绝不拿今天的数据冒充 */
+  var now = new Date();
+  var nowMin = now.getHours()*60 + now.getMinutes();
+  var dayPlans = S.plans.filter(function(p){ return p.date === t0; });
+  var tpl = TL.activeTemplates(scheduleFor(t0), dayPlans).map(function(t){
+    return { tpl: t, kind: 'tpl', id: t.id, title: t.title,
+             s: TL.toMin(t.start), e: t.end ? TL.toMin(t.end) : TL.toMin(t.start) + 60 };
+  });
+  var planBlocks = dayPlans.filter(function(p){ return p.pStart; }).map(function(p){
+    var st = TL.stateOf(p);
+    return { entry: p, kind: 'plan', id: p.id, title: p.title, done: st === 'planDone',
+             s: TL.toMin(p.pStart), e: p.pEnd ? TL.toMin(p.pEnd) : TL.toMin(p.pStart) + 60 };
+  });
+  var actBlocks = dayPlans.filter(function(p){ return p.aStart; }).map(function(p){
+    /* 计时状态只属于今天：过去日期即使残留 in_progress 也按已结束显示，不拉到当前线 */
+    var running = tlIsToday() && (p.status === 'in_progress' || !p.aEnd);
+    return { entry: p, kind: 'actual', id: 'a_' + p.id, title: p.title, running: running,
+             s: TL.toMin(p.aStart),
+             e: running ? Math.max(nowMin, TL.toMin(p.aStart) + 15)
+                        : (p.aEnd ? TL.toMin(p.aEnd) : TL.toMin(p.aStart) + 15) };
+  });
+  /* 计划列冲突标红（模板也参与占位判断；实际与计划重叠不算错——那正是记录的意义） */
+  var allPlan = planBlocks.concat(tpl.map(function(t){
+    return { id: t.id, s: t.s, e: t.e };
+  }));
+  return { t0: t0, nowMin: nowMin, dayPlans: dayPlans, tpl: tpl,
+           planBlocks: planBlocks, actBlocks: actBlocks,
+           conflicts: TL.conflictIds(allPlan) };
+}
+
 function renderSchedule(){
   var box = $('schWrap');
-  box.innerHTML = '';
-  var list = todaySchedule();
-  if(!list.length){
-    box.style.display = 'none';
-    return;
+  if(!box) return;
+  if(tlDrag) return;                       /* 拖动中不整体重绘，防止把正在拖的块抽走 */
+  /* 重建前留住滚动位置；换日期时才重新定位，其余重绘（拖动保存/勾选/轮询）保持原样 */
+  var keepScroll = tlScrollerEl ? tlScrollerEl.scrollTop : null;
+  var dateChanged = tlLastScrolledDate !== tlDate();
+  /* 时间轴内容固定生成到纸的正面（#schFront），页脚/绿色清单在宿主和纸背面，不会跟着重建。
+     带 .tl-persist 的常驻节点保留；假 DOM 测试里没有 #schFront，退回卡片容器，行为同旧版。 */
+  var front = $('schFront') || box;
+  Array.prototype.slice.call(front.children).forEach(function(n){
+    if(!n.classList || !n.classList.contains('tl-persist')) n.remove();
+  });
+  var C = tlCollect();
+
+  /* 卡片头：标题随日期变化（今天=今天的安排，其他=11.30 周一）；
+     桌面端用 ‹ 今天 › 明确切换，手机上还可以直接在卡片内横滑 */
+  var head = el('div','tl-head');
+  var hd = parse(tlDate());
+  var title = tlIsToday()
+    ? U('today.section.schedule')
+    : U('today.label.monthDay', { m: hd.getMonth()+1, d: hd.getDate() }) + ' ' + weekdayCN(hd);
+  head.appendChild(el('div','tl-head-t', title));
+  var nav = el('div','tl-nav');
+  var prevB = el('button','tl-navbtn','‹');
+  prevB.title = U('today.tl.prevDay');
+  prevB.addEventListener('click', function(){ tlShiftDate(-1); });
+  var todayB = el('button','tl-navbtn is-today', U('today.tl.backToday'));
+  todayB.addEventListener('click', function(){ tlShiftDate(0); });
+  var nextB = el('button','tl-navbtn','›');
+  nextB.title = U('today.tl.nextDay');
+  nextB.addEventListener('click', function(){ tlShiftDate(1); });
+  nav.appendChild(prevB); nav.appendChild(todayB); nav.appendChild(nextB);
+  head.appendChild(nav);
+  front.appendChild(head);
+
+  front.appendChild(el('div','tl-hint', U('today.tl.hint.drag')));
+
+  /* 轴主体：小时刻度列 + 计划栏 + 实际栏（共用一条当前线） */
+  var scroller = el('div','tl-scroller');
+  tlScrollerEl = scroller;
+  var grid = el('div','tl-grid');
+  var hours = el('div','tl-hours');
+  /* 点小时刻度列 = 回到现在（只有今天有"现在"）。按钮已移除；
+     两栏空白处仍是点一下新建，事件块单击仍是设置，互不抢。 */
+  if(tlIsToday()){
+    hours.classList.add('is-now');
+    hours.title = U('today.tl.nowBtn');
+    hours.addEventListener('click', function(){ tlScrollToNow(true); });
   }
-  box.style.display = '';
-  var nowMin = new Date().getHours()*60 + new Date().getMinutes();
-  var nextIdx = -1;
-  for(var i=0;i<list.length;i++){
-    var s = list[i], st = hhmmToMin(s.start);
-    if(st >= nowMin){ nextIdx = i; break; }
+  for(var h = 0; h <= 24; h++){
+    var lab = el('div','tl-hl', (h < 10 ? '0' : '') + h);
+    lab.style.top = (h * 60 * TL_PX) + 'px';
+    if(h % 2) lab.classList.add('minor');   /* 单数小时淡显示，减少拥挤 */
+    hours.appendChild(lab);
   }
-  list.forEach(function(s, i){
-    var row = el('div','sch' + (i === nextIdx ? ' next' : ''));
-    var t = el('div','sch-time', (s.start||'--:--') + '\n' + (s.end||''));
-    t.style.whiteSpace = 'pre-line';
-    var main = el('div','sch-main');
-    var ti = el('div','sch-t');
-    if(i === nextIdx){ var dot = el('span','now-dot'); ti.appendChild(dot); }
-    ti.appendChild(document.createTextNode(s.title));
-    main.appendChild(ti);
-    var sub = [];
-    if(s.place) sub.push(s.place);
-    if(i === nextIdx){
-      var left = hhmmToMin(s.start) - nowMin;
-      if(left > 0) sub.push(left >= 60 ? U('today.label.scheduleLeft', { h: Math.floor(left/60), m: left%60 }) : U('today.label.scheduleLeftMin', { n: left }));
-      else sub.push(U('today.label.now'));
+  var lanePlan = el('div','tl-lane is-plan');
+  var laneAct = el('div','tl-lane is-actual');
+  grid.appendChild(hours); grid.appendChild(lanePlan); grid.appendChild(laneAct);
+
+  /* 计划块（条目实体块 + 模板虚线块） */
+  C.planBlocks.forEach(function(b){ lanePlan.appendChild(tlBuildBlock(b, C)); });
+  C.tpl.forEach(function(b){
+    var n = tlBuildBlock(b, C);
+    n.classList.add('is-tpl');
+    lanePlan.appendChild(n);
+  });
+  if(!C.planBlocks.length && !C.tpl.length){
+    lanePlan.appendChild(el('div','tl-empty', U('today.tl.empty.plan')));
+  }
+  /* 实际块：未来日期不显示实际记录，也不允许补录 */
+  if(!tlIsFuture()){
+    C.actBlocks.forEach(function(b){
+      var n = tlBuildBlock(b, C);
+      if(b.running) n.classList.add('is-running');
+      laneAct.appendChild(n);
+    });
+  }
+  if(!laneAct.children.length){
+    /* 两个分支分开写：检查器要求 U 的 key 必须是静态字面量 */
+    var actEmpty = tlIsFuture() ? U('today.tl.empty.actualFuture') : U('today.tl.empty.actual');
+    laneAct.appendChild(el('div','tl-empty', actEmpty));
+  }
+
+  /* 当前时间线：只画今天，且只留线条（加粗陶土红，去掉时间标签和圆点） */
+  if(tlIsToday()){
+    var nowLine = el('div','tl-now');
+    nowLine.style.top = (C.nowMin * TL_PX) + 'px';
+    grid.appendChild(nowLine);
+  }
+
+  scroller.appendChild(grid);
+  front.appendChild(scroller);
+  /* 原样放回用户之前的视口高度；换日期时下面会重新定位，这里不抢 */
+  if(!dateChanged && keepScroll != null) scroller.scrollTop = keepScroll;
+
+  /* 空白处点一下 = 在查看日期的那一天新建；未来日期的实际栏不接新建 */
+  tlAttachLongPress(lanePlan, 'plan');
+  if(!tlIsFuture()) tlAttachLongPress(laneAct, 'actual');
+
+  /* 卡片内横滑切日期（只认明确横向手势，不碰块拖动和纵向滚动） */
+  tlBindSwipe();
+
+  /* 只有首次打开或切换日期才自动滚轴；拖动后的重绘/30s 轮询保持当前滚动位置，
+     否则一松手就跳回现在。想手动回去用「回到现在」按钮。 */
+  if(dateChanged){
+    tlLastScrolledDate = tlDate();
+    requestAnimationFrame(function(){
+      if(tlIsToday()) tlScrollToNow(false);
+      else scroller.scrollTop = Math.max(0, 8*60*TL_PX - 40);
+    });
+  }
+
+  /* 30s 轮询：只在今天视图推进当前线和计时中的块（拖动中、页面隐藏时跳过） */
+  if(!tlTimer){
+    tlTimer = setInterval(function(){
+      if(tlDrag || !tlIsToday()) return;
+      var p = $('pToday');
+      if(!p || !p.classList.contains('on')) return;
+      renderSchedule();
+    }, 30000);
+  }
+}
+
+/* 卡片内左右滑：› 看明天、‹ 看昨天。
+   只接在 #schWrap 容器上（重建 innerHTML 不丢监听）；块/按钮上的手势不参与。 */
+function tlBindSwipe(){
+  var box = $('schWrap');
+  if(!box || box.dataset.tlSwipe) return;
+  box.dataset.tlSwipe = '1';
+  var sx = 0, sy = 0, downAt = 0, tracking = false;
+  box.addEventListener('pointerdown', function(ev){
+    tracking = false;
+    if(tlPlanViewOn) return;    /* 翻到绿色文字版时不横滑切日期，避免和清单滚动抢手势 */
+    if(ev.target.closest('.tl-block, .tl-hd, .tl-e, .tl-planview, .tl-fold, button, input, select')) return;
+    tracking = true; sx = ev.clientX; sy = ev.clientY; downAt = Date.now();
+  });
+  box.addEventListener('pointerup', function(ev){
+    if(!tracking) return;
+    tracking = false;
+    var dx = ev.clientX - sx, dy = ev.clientY - sy;
+    /* 阈值：60px 且横向占优，800ms 内完成——避免把纵向滚动/长按误判成翻页 */
+    if(Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy)*1.5) return;
+    if(Date.now() - downAt > 800) return;
+    tlShiftDate(dx < 0 ? 1 : -1);
+  });
+  box.addEventListener('pointercancel', function(){ tracking = false; });
+}
+
+/* 块定位与高度（含 24:00 截断标红：overflow 的块贴着底边并压红框） */
+function tlPlace(node, b){
+  var top = Math.max(0, b.s * TL_PX);
+  var bot = Math.min(1440, b.e) * TL_PX;
+  node.style.top = top + 'px';
+  node.style.height = Math.max(18, bot - top) + 'px';
+  if(b.e > 1440) node.classList.add('is-overflow');
+}
+
+function tlBuildBlock(b, C){
+  var st = TL.stateOf(b.entry || {});
+  var node = el('div','tl-block is-' + b.kind + (b.done ? ' is-done' : '') + (b.running ? ' is-running' : '') +
+    (b.tpl ? ' is-tpl' : '') + (C.conflicts[b.id] ? ' is-conflict' : ''));
+  /* 用户挑的颜色：计划/实际各存各的，模板块存在日程条目上；空值=主题默认 */
+  var col = TL.blockColor(b);
+  if(col) node.classList.add('tl-c-' + col);
+  tlPlace(node, b);
+  /* 主文本：块窄时优先保标题，时间放第二行 */
+  var t = el('div','tl-bt', b.title || U('today.tl.noPlan'));
+  node.appendChild(t);
+  var sub = el('div','tl-bs');
+  if(b.kind === 'actual'){
+    var planPair = b.entry;
+    var txt = TL.toHHMM(b.s) + ' – ' + (b.running ? U('today.tl.running') : TL.toHHMM(b.e));
+    sub.textContent = txt;
+    /* 与原计划的差异：晚开始/超时都直接说人话 */
+    if(planPair && planPair.pStart && planPair.pEnd){
+      /* b.s / b.e 在 tlCollect 里已经是分钟数，别再过 toMin（它会把数字当 HH:MM 解析 ×60） */
+      var diff = b.e - TL.toMin(planPair.pEnd);
+      var late = b.s - TL.toMin(planPair.pStart);
+      if(late > 0) sub.textContent += ' · ' + U('today.tl.lateMin', { n: late });
+      else if(diff > 0 && !b.running) sub.textContent += ' · ' + U('today.tl.overMin', { n: diff });
+      else if(diff <= 0 && !b.running && late <= 0) sub.textContent += ' · ' + U('today.tl.withinPlan');
+    } else if(!planPair || !planPair.pStart){
+      sub.textContent += ' · ' + U('today.tl.noPlan');
     }
-    if(sub.length) main.appendChild(el('div','sch-p', sub.join(' · ')));
-    row.appendChild(t); row.appendChild(main);
-    row.addEventListener('click', function(){ openSchEdit(s); });
-    box.appendChild(row);
+    if(b.running){
+      var el6 = el('div','tl-run', U('today.tl.elapsed', { h: Math.floor((C.nowMin - b.s)/60), m: (C.nowMin - b.s)%60 }));
+      node.appendChild(el6);
+    }
+  } else {
+    sub.textContent = TL.toHHMM(b.s) + ' – ' + TL.toHHMM(Math.min(1440, b.e)) + (b.tpl ? ' · ' + U('today.tl.tplTag') : '');
+    if(b.done) sub.textContent += ' · ' + U('today.tl.doneTag');
+  }
+  node.appendChild(sub);
+  /* 操作钮：计划块 ▶ 开始计时；计时中 ■ 结束（固定右上角，不跟文本挤）。
+     计时只属于今天：昨天/未来的块都不出现这两个按钮。 */
+  if(tlIsToday() && b.kind === 'plan' && b.entry && !b.done && !b.entry.aStart){
+    var go = el('button','tl-go', '▶');
+    go.title = '开始计时';
+    go.addEventListener('click', function(ev){ ev.stopPropagation(); tlStartTimer(b.entry); });
+    node.appendChild(go);
+  }
+  if(tlIsToday() && b.running){
+    var stop = el('button','tl-go is-stop', '■');
+    stop.title = '结束计时';
+    stop.addEventListener('click', function(ev){ ev.stopPropagation(); tlStopTimer(b.entry); });
+    node.appendChild(stop);
+  }
+  /* 计时中的计划块：▶ 点掉后 aStart 有值，原来的 ▶ 条件不再成立，
+     若这里不补一个 ■，用户点的那块就"按钮消失"了（■ 只画在实际栏）。 */
+  if(tlIsToday() && b.kind === 'plan' && b.entry && b.entry.status === 'in_progress'){
+    var stopPlan = el('button','tl-go is-stop', '■');
+    stopPlan.title = '结束计时';
+    stopPlan.addEventListener('click', function(ev){ ev.stopPropagation(); tlStopTimer(b.entry); });
+    node.appendChild(stopPlan);
+  }
+  /* 左侧竖条 = 拖动把手（手机上也只有这里是拖动区，其余照常滚动页面）
+     类名用 .tl-hd：.tl-h 已被记录页时间轴的日期行占用，撞名会互相污染样式 */
+  var hd = el('div','tl-hd');
+  node.appendChild(hd);
+  /* 上下边缘：上边拖开始时间、下边拖结束时间（各 7px 热区） */
+  var et = el('div','tl-et');
+  var ed = el('div','tl-e');
+  node.appendChild(et);
+  node.appendChild(ed);
+
+  var target = b;
+  tlAttachDrag(hd, node, target, 'move');
+  tlAttachDrag(et, node, target, 'resize-start');
+  tlAttachDrag(ed, node, target, 'resize');
+  /* 块本体也能整块拖（桌面鼠标）：左右/上下都不变，只挪起止时间。
+     手机上仍只能拖三个把手——本体要留给页面上下滚动（touch-action:pan-y）。 */
+  tlAttachDrag(node, node, target, 'move');
+
+  /* 单击：直接开块设置（换颜色 + 编辑时间 + 完成/撤销）。
+     之前双击不触发，是因为块本体 pointerdown 的 preventDefault 吞掉了兼容鼠标事件；
+     现在不用双击，也不再延迟 —— 拖动结束后的 click 仍由 300ms 抑制窗挡掉。 */
+  node.addEventListener('click', function(){
+    if(Date.now() - tlLastDragEnd < 300) return;
+    openTlColorSheet(b);
+  });
+  return node;
+}
+var tlLastDragEnd = 0;    /* 拖动刚结束的时间戳：pointerup 后浏览器还会补发一次 click */
+
+/* ---------- 单击块 → 块设置：换颜色 + 编辑时间 + 完成/撤销入口 ----------
+ * 三色红黄蓝：同饱和度、同亮度，只有色相不同（见 today.css 的 --tl-hue-*）。
+ * 计划块写 pColor、实际块写 aColor、模板块写日程条目的 color，都是可选字段，
+ * 旧备份没有这几个字段时回落到主题默认色，不需要数据迁移。 */
+function openTlColorSheet(b){
+  if(!b) return;
+  var isTpl = b.kind === 'tpl', isAct = b.kind === 'actual';
+  var item = isTpl ? b.tpl : b.entry;
+  if(!item) return;
+  var cur = TL.blockColor(b);
+  /* 四个色卡分别写死 key：检查器要求 U()/UH() 必须是静态字面量 */
+  var swatchDefs = [
+    { c: '', cls: 'is-default', label: UH('today.tl.color.default') },
+    { c: 'red', cls: 'is-red', label: UH('today.tl.color.red') },
+    { c: 'yellow', cls: 'is-yellow', label: UH('today.tl.color.yellow') },
+    { c: 'blue', cls: 'is-blue', label: UH('today.tl.color.blue') }
+  ];
+  var swatchHtml = swatchDefs.map(function(s){
+    return '<button type="button" class="tl-sw ' + s.cls + (s.c === cur ? ' is-on' : '') +
+      '" data-c="' + s.c + '" title="' + s.label + '"><i></i><span>' + s.label + '</span></button>';
+  }).join('');
+  /* 单击就进设置，所以编辑时间必须放在这里；模板块走原来的模板编辑器 */
+  var editTime = '<div class="field"><button class="btn g" id="tlcTime" style="width:100%">' +
+    UH('today.tl.color.edit') + '</button></div>';
+  var extra = '';
+  if(isTpl){
+    extra = '<div class="field"><button class="btn g" id="tlcEdit" style="width:100%">' +
+      UH('today.tl.color.editTpl') + '</button></div>';
+  } else if(isAct){
+    extra = editTime + '<div class="field"><button class="btn g" id="tlcUndo" style="width:100%">' +
+      UH('today.tl.color.undoActual') + '</button></div>';
+  } else {
+    var doneLabel;
+    if(item.done) doneLabel = UH('today.tl.color.undone');
+    else doneLabel = UH('today.tl.color.done');
+    extra = editTime + '<div class="field"><button class="btn g" id="tlcDone" style="width:100%">' +
+      doneLabel + '</button></div>';
+  }
+  var body = openSheet(
+    '<div class="shd"><div class="shd-t">' + UH('today.tl.color.title') + '</div>' +
+    '<div class="shd-s">' + esc(item.title || '') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.tl.color.label') + '</div>' +
+      '<div class="tl-swatches">' + swatchHtml + '</div></div>' + extra +
+    '<div class="acts"><button class="btn g" id="tlcClose">' + UH('today.tl.color.close') + '</button></div>'
+  );
+  body.querySelector('#tlcClose').addEventListener('click', closeSheet);
+  var swatches = body.querySelectorAll('.tl-sw');
+  for(var i = 0; i < swatches.length; i++){
+    swatches[i].addEventListener('click', function(){
+      var c = this.getAttribute('data-c') || '';
+      if(isTpl) item.color = c;
+      else if(isAct) item.aColor = c;
+      else item.pColor = c;
+      save(function(){
+        closeSheet(); renderSchedule();
+        if(!isTpl){ renderPlan(); renderRemind(); }
+      });
+    });
+  }
+  var timeBtn = body.querySelector('#tlcTime');
+  if(timeBtn) timeBtn.addEventListener('click', function(){
+    closeSheet(); openTlSheet(isAct ? 'actual' : 'plan', item);
+  });
+  var doneBtn = body.querySelector('#tlcDone');
+  if(doneBtn) doneBtn.addEventListener('click', function(){ closeSheet(); togglePlanDone(item); });
+  var undoBtn = body.querySelector('#tlcUndo');
+  if(undoBtn) undoBtn.addEventListener('click', function(){ closeSheet(); tlUndoActual(item); });
+  var editBtn = body.querySelector('#tlcEdit');
+  if(editBtn) editBtn.addEventListener('click', function(){ closeSheet(); openSchEdit(item); });
+}
+
+/* 三种拖法共用的范围计算：move=整块平移，resize-start=拖上边改开始，resize=拖下边改结束 */
+function tlDragRange(b, d, mode){
+  if(mode === 'move') return { s: b.s + d, e: b.e + d };
+  if(mode === 'resize-start') return { s: Math.min(b.e - 5, b.s + d), e: b.e };
+  return { s: b.s, e: Math.max(b.s + 5, b.e + d) };
+}
+
+/* ---------- 拖动（借鉴 weekly-planner：吸附 5 分钟、实时冲突变红、顺延只对计划栏） ---------- */
+function tlAttachDrag(handle, blockEl, b, mode){
+  handle.addEventListener('pointerdown', function(ev){
+    if(handle === blockEl){
+      /* 本体拖动只给桌面鼠标；触摸时 block 上是 pan-y，硬拖会和页面滚动打架，
+         手机上请用左侧竖条 / 上下边缘三个把手。计时按钮有自己的点击，不发起拖动。 */
+      if(ev.pointerType !== 'mouse') return;
+      if(ev.target !== blockEl && ev.target.closest && ev.target.closest('button')) return;
+      /* 这里不能 preventDefault：会吞掉 click/dblclick 等兼容鼠标事件，
+         块单击就打不开设置了。禁选中靠 CSS 的 user-select:none，足够防拖拽选字。 */
+      ev.stopPropagation();
+    } else {
+      ev.preventDefault(); ev.stopPropagation();
+    }
+    if(handle.setPointerCapture) try{ handle.setPointerCapture(ev.pointerId); }catch(e){}
+    var C = tlCollect();
+    var isTpl = b.kind === 'tpl';
+    tlDrag = {
+      handle: handle, blockEl: blockEl, target: b, mode: mode,
+      startY: ev.clientY, moved: false,
+      origS: b.s, origE: b.e,
+      /* 拖模板块时现场生成当日副本，之后拖的就是副本（幂等：刷新不复活模板） */
+      entry: isTpl ? null : b.entry,
+      cascadeList: null, atIdx: -1
+    };
+    if(!isTpl && b.kind === 'plan' && mode === 'move'){
+      /* 顺延基准：把当天全部计划条目按开始时间排好，记下被拖块的下标 */
+      var list = C.planBlocks.slice().sort(function(x, y){ return x.s - y.s; });
+      tlDrag.cascadeList = list.map(function(x){
+        return { id: x.id, start: x.s, end: x.e };
+      });
+      tlDrag.atIdx = list.map(function(x){ return x.id; }).indexOf(b.id);
+    }
+    blockEl.classList.add('is-dragging');
+  });
+  handle.addEventListener('pointermove', function(ev){
+    if(!tlDrag || tlDrag.handle !== handle) return;
+    var dy = ev.clientY - tlDrag.startY;
+    if(Math.abs(dy) > 3) tlDrag.moved = true;
+    if(!tlDrag.moved) return;
+    var dMin = TL.snap(dy / TL_PX, TL_SNAP);
+    tlDrag.delta = dMin;
+    var b0 = tlDrag.target;
+    var r = tlDragRange(b0, dMin, tlDrag.mode);
+    tlPlace(blockEl, { s: r.s, e: r.e, kind: b0.kind });
+    /* 拖动过程中实时判冲突：压到别人就变红，松手前就看得见 */
+    var s = r.s, e = r.e;
+    var hit = false;
+    tlCollect().planBlocks.concat(tlCollect().tpl).forEach(function(o){
+      if(o.id === b0.id) return;
+      if(TL.overlaps(s, e, o.s, o.e)) hit = true;
+    });
+    blockEl.classList.toggle('is-conflict', hit);
+  });
+  function finish(ev){
+    if(!tlDrag || tlDrag.handle !== handle) return;
+    var d = tlDrag;
+    tlDrag = null;
+    blockEl.classList.remove('is-dragging');
+    if(d.moved) tlLastDragEnd = Date.now();
+    /* 单击（按下没移动）不要重绘：重建滚动容器会把 scrollTop 清零，看起来像"跳到顶端"。
+       拖动状态已经清掉了，直接等 click 事件去开编辑弹层即可。 */
+    if(!d.moved || !d.delta) return;
+    if(d.target.kind === 'tpl'){ tlCommitTpl(d); return; }
+    var p = d.entry;
+    var dMin = d.delta;
+    if(d.mode === 'move'){
+      var ns = TL.clampMin(d.origS + dMin), ne = TL.clampMin(d.origE + dMin);
+      /* 拖哪栏只改哪栏：计划块不动实际，实际块也不倒改计划 */
+      if(d.target.kind === 'actual'){
+        if(p.aStart){
+          if(p.aEnd){ p.aStart = TL.toHHMM(ns); p.aEnd = TL.toHHMM(ne); }
+          else { p.aStart = TL.toHHMM(ns); }      /* 计时中只挪起点，结束时间还没发生 */
+        }
+      } else if(p.pStart){
+        p.pStart = TL.toHHMM(ns); p.pEnd = TL.toHHMM(ne);
+      }
+      /* 顺延只对计划栏 move 生效；实际栏是已发生的事实，不级联 */
+      var cascaded = 0;
+      if(d.target.kind === 'plan' && d.cascadeList && d.atIdx >= 0 && p.pStart){
+        TL.cascadeAfter(d.cascadeList, d.atIdx, dMin).forEach(function(sh){
+          if(sh.id === p.id) return;
+          var q = byId(S.plans, sh.id);
+          if(q && q.pStart){ q.pStart = sh.start; q.pEnd = sh.end; cascaded++; }
+        });
+      }
+      save(function(){
+        if(cascaded) toast(U('today.tl.toast.cascade', { n: cascaded }));
+      });
+    } else if(d.mode === 'resize-start'){
+      /* 上边缘：只改当前栏的开始时间，结束时间不动；至少保 5 分钟 */
+      var ns2 = Math.min(d.origE - 5, TL.clampMin(d.origS + dMin));
+      if(d.target.kind === 'actual'){
+        if(p.aStart) p.aStart = TL.toHHMM(ns2);
+      } else if(p.pStart){
+        p.pStart = TL.toHHMM(ns2);
+      }
+      save();
+    } else {
+      var ne2 = TL.clampMin(d.origE + dMin);
+      if(ne2 - d.origS < 5) ne2 = d.origS + 5;    /* 拖太短：至少保 5 分钟 */
+      if(d.target.kind === 'actual'){
+        if(p.aEnd) p.aEnd = TL.toHHMM(ne2);
+      } else if(p.pStart){
+        p.pEnd = TL.toHHMM(ne2);
+      }
+      save();
+    }
+    renderSchedule(); renderPlan(); renderRemind();
+  }
+  handle.addEventListener('pointerup', finish);
+  handle.addEventListener('pointercancel', finish);
+}
+
+/* 拖模板块 → 生成当日副本（拖完落库，模板本体今天不再出现） */
+function tlCommitTpl(d){
+  var t = d.target.tpl;
+  /* 三种拖法都能把模板落成当日副本：本体拖=起止一起挪；拖上/下边只改一端 */
+  var s = d.mode === 'resize-start' ? TL.clampMin(d.origS + d.delta) : TL.clampMin(d.origS);
+  var e = d.mode === 'move' ? TL.clampMin(d.origE + d.delta) : TL.clampMin(d.origE);
+  s = Math.min(s, e - 5);
+  if(e - s < 5) e = s + 5;
+  S.plans.push({
+    id: uid('pl'), date: tlDate(), title: t.title, note: t.place || '',
+    done: false, createdAt: Date.now(), status: '',
+    pStart: TL.toHHMM(s), pEnd: TL.toHHMM(e), aStart: '', aEnd: '', srcId: t.id
+  });
+  save(function(){ toast(U('today.tl.toast.added', { start: TL.toHHMM(s), end: TL.toHHMM(e) })); });
+  renderSchedule();
+}
+
+/* ---------- 空白处点一下 / 长按新建（借鉴 weekly-planner useEmptyPress） ----------
+ * 点一下（<520ms、位移 <8px）或长按满 520ms 都会在那个时间新建；拖动（位移超 8px）不算。 */
+function tlEmptyCreate(lane, kind, clientY){
+  var rect = lane.getBoundingClientRect();
+  /* rect.top 是视口坐标，已含滚动偏移，不能再加 scrollTop（否则滚动后落点整体偏移） */
+  var atMin = TL.snap((clientY - rect.top) / TL_PX, 15);
+  /* 默认开始时间取这一栏里、点击点之前最后一件的结束时间（比按的位置更常对） */
+  var C = tlCollect();
+  var pool = kind === 'plan'
+    ? C.planBlocks.concat(C.tpl)
+    : C.actBlocks;
+  var before = pool.filter(function(b){ return b.e <= atMin; });
+  var def = before.length ? before[before.length - 1].e : atMin;
+  openTlSheet(kind, null, { start: TL.toHHMM(def), date: tlDate() });
+}
+function tlAttachLongPress(lane, kind){
+  var timer = null, sx = 0, sy = 0, fired = false, downAt = 0;
+  lane.addEventListener('pointerdown', function(ev){
+    if(ev.target !== lane) return;              /* 只认空白处，块上的按住不归这里管 */
+    fired = false; downAt = Date.now();
+    sx = ev.clientX; sy = ev.clientY;
+    timer = setTimeout(function(){
+      fired = true; timer = null;
+      tlEmptyCreate(lane, kind, ev.clientY);
+    }, 520);
+  });
+  lane.addEventListener('pointermove', function(ev){
+    if(timer && (Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8)){
+      clearTimeout(timer); timer = null;
+    }
+  });
+  lane.addEventListener('pointerup', function(ev){
+    var hadTimer = !!timer;
+    if(timer){ clearTimeout(timer); timer = null; }
+    if(fired || !hadTimer) return;              /* 长按已新建，或早被拖动取消 */
+    if(Math.abs(ev.clientX - sx) > 8 || Math.abs(ev.clientY - sy) > 8) return;
+    if(Date.now() - downAt >= 520) return;
+    tlEmptyCreate(lane, kind, ev.clientY);
+  });
+  lane.addEventListener('pointercancel', function(){
+    if(timer){ clearTimeout(timer); timer = null; }
   });
 }
-function hhmmToMin(s){
-  if(!s) return 0;
-  var p = String(s).split(':');
-  return (+p[0] || 0)*60 + (+p[1] || 0);
+
+/* ---------- 计时（开始/结束只动实际侧字段；计划时间永远不被覆盖） ---------- */
+function tlStartTimer(p){
+  if(!tlIsToday() || !p || p.aStart) return;   /* 计时只允许今天 */
+  p.aStart = nowHHMM(); p.aEnd = ''; p.status = 'in_progress';
+  save(function(){ toast(U('today.tl.toast.timerOn', { title: p.title })); });
+  renderSchedule(); renderRemind();
 }
+function tlStopTimer(p){
+  if(!tlIsToday() || !p || !p.aStart) return;  /* 计时只允许今天 */
+  var dur = TL.toMin(nowHHMM()) - TL.toMin(p.aStart);
+  p.aEnd = nowHHMM(); p.status = 'done';
+  save(function(){
+    /* dur 是分钟数（toMin 之差），以前按"分秒"拼会把 65 分钟显示成 1分5秒 */
+    toast(U('today.tl.toast.timerOff', { dur: dur + U('core.fmt.min') }));
+  });
+  renderSchedule(); renderRemind();
+}
+function tlUndoActual(p){
+  if(tlIsFuture() || !p || p.date > TODAY()) return;   /* 未来不允许动实际；过去的记录可以撤销/补录 */
+  p.aStart = ''; p.aEnd = ''; p.status = '';
+  save(function(){ toastCfg('planUndone'); });
+  renderSchedule(); renderRemind();
+}
+
+/* ---------- 计划/实际 编辑弹层（时间三填二自动算；实际侧带「现在」一键填） ---------- */
+function openTlSheet(kind, p, opts){
+  opts = opts || {};
+  if(kind === 'actual' && (tlIsFuture() || (p && p.date > TODAY()))) return;  /* 未来不许记实际 */
+  var isNew = !p;
+  var item = p || { id: uid('pl'), date: opts.date || tlDate(), title: '', note: '', done: false,
+                    createdAt: Date.now(), status: '', pStart: '', pEnd: '', aStart: '', aEnd: '' };
+  var isPlan = kind === 'plan';
+  var cur = isPlan ? { s: item.pStart, e: item.pEnd } : { s: item.aStart, e: item.aEnd };
+  if(opts.start && !cur.s) cur.s = opts.start;
+  /* 弹层标题四个分支分开写：检查器要求 UH 的 key 必须是静态字面量 */
+  var sheetTitle = isNew
+    ? (isPlan ? UH('today.tl.sheet.newPlan') : UH('today.tl.sheet.newActual'))
+    : (isPlan ? UH('today.tl.sheet.editPlan') : UH('today.tl.sheet.editActual'));
+  /* 快捷时长胶囊：15/30/45/60/90 分钟，点一下填进时长框并同步算出另一端 */
+  var quickHtml = '';
+  [15, 30, 45, 60, 90].forEach(function(n){
+    quickHtml += '<button type="button" class="tl-durbtn" data-min="' + n + '">' + n + '</button>';
+  });
+  var body = openSheet(
+    '<div class="shd"><div class="shd-t">' + sheetTitle + '</div>' +
+    '<div class="shd-s">' + esc(item.title) + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.whatDo') + '</div><input class="inp" id="tlT" maxlength="30" value="' + esc(item.title) + '"></div>' +
+    '<div class="row2"><div class="field"><div class="field-l">' + UH('today.field.start') + '</div>' +
+      '<input class="inp" id="tlS" type="time" value="' + esc(cur.s || '') + '">' +
+      (isPlan ? '' : '<button class="btn g sm" id="tlNowS" style="margin-top:6px">' + UH('today.tl.btn.now') + '</button>') + '</div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.end') + '</div>' +
+      '<input class="inp" id="tlE" type="time" value="' + esc(cur.e || '') + '">' +
+      (isPlan ? '' : '<button class="btn g sm" id="tlNowE" style="margin-top:6px">' + UH('today.tl.btn.now') + '</button>') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.tl.sheet.duration') + '</div><input class="inp" id="tlD" type="number" min="5" step="5" inputmode="numeric"></div>' +
+    '<div class="tl-durquick"><div class="field-l">' + UH('today.tl.dur.quick') + '</div><div class="tl-durbtns">' + quickHtml + '</div></div>' +
+    (item.note !== undefined || isPlan ? '<div class="field"><div class="field-l">' + UH('today.field.note') + '</div><input class="inp" id="tlN" maxlength="30" placeholder="' + UH('today.field.optional') + '" value="' + esc(item.note || '') + '"></div>' : '') +
+    /* 换颜色：手机上双击不好触发时，从编辑弹层也能进块设置 */
+    (isNew ? '' : '<div class="field"><button class="btn g" id="tlColor" style="width:100%">' + UH('today.tl.color.open') + '</button></div>') +
+    /* 计时入口：只有今天、没实际记录的计划可以开始；计时中的可以结束 */
+    (tlIsToday() && isPlan && !isNew && !item.aStart && !item.done ? '<div class="field"><button class="btn p" id="tlGo" style="width:100%">' + UH('today.tl.btn.startTimer') + '</button></div>' : '') +
+    (tlIsToday() && item.status === 'in_progress' ? '<div class="field"><button class="btn p" id="tlStop" style="width:100%">' + UH('today.tl.btn.stopTimer') + '</button></div>' : '') +
+    '<div class="acts">' + (isNew ? '' : '<button class="btn d fx" id="tlDel">' + UH('today.action.delete') + '</button>') +
+      '<button class="btn g" id="tlNo">' + UH('today.action.cancel') + '</button><button class="btn p" id="tlOk">' + UH('today.action.save') + '</button></div>'
+  );
+  if(window.OLTimePicker){
+    OLTimePicker.attach(body.querySelector('#tlS'), { allowEmpty: true });
+    OLTimePicker.attach(body.querySelector('#tlE'), { allowEmpty: true });
+  }
+  var sIn = body.querySelector('#tlS'), eIn = body.querySelector('#tlE'), dIn = body.querySelector('#tlD');
+  var nowS = body.querySelector('#tlNowS'), nowE = body.querySelector('#tlNowE');
+  /* 快捷时长：点一下填时长，按已有起点算终点（只有终点时倒推起点），并高亮当前档位。
+     reconcile 的优先级是"起止齐全 > 时长"，所以这里必须同步改另一端，光填时长不生效。 */
+  var quickBtns = [];
+  if(body.querySelectorAll) quickBtns = Array.prototype.slice.call(body.querySelectorAll('.tl-durbtn'));
+  function clearQuick(){ quickBtns.forEach(function(x){ x.classList.remove('is-on'); }); }
+  quickBtns.forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var n = parseInt(btn.dataset.min, 10);
+      if(!(n > 0)) return;
+      dIn.value = String(n);
+      if(sIn.value) eIn.value = TL.toHHMM(Math.min(1440, TL.toMin(sIn.value) + n));
+      else if(eIn.value) sIn.value = TL.toHHMM(Math.max(0, TL.toMin(eIn.value) - n));
+      clearQuick(); btn.classList.add('is-on');
+    });
+  });
+  dIn.addEventListener('input', clearQuick);
+  function fillNow(inp){ inp.value = nowHHMM(); dIn.value = ''; clearQuick(); }
+  if(nowS) nowS.addEventListener('click', function(){ fillNow(sIn); });
+  if(nowE) nowE.addEventListener('click', function(){ fillNow(eIn); });
+  body.querySelector('#tlNo').addEventListener('click', closeSheet);
+  if(!isNew){
+    body.querySelector('#tlDel').addEventListener('click', function(){
+      confirmBox(U('today.tl.confirm.delPlanT'), U('today.tl.confirm.delPlanB'), function(){
+        S.plans = S.plans.filter(function(y){ return y.id !== item.id; });
+        save(function(){ toastCfg('planDeleted'); }); closeSheet(); renderSchedule(); renderPlan(); renderRemind();
+      });
+    });
+  }
+  if(body.querySelector('#tlColor')) body.querySelector('#tlColor').addEventListener('click', function(){
+    closeSheet(); openTlColorSheet({ kind: isPlan ? 'plan' : 'actual', entry: item });
+  });
+  if(body.querySelector('#tlGo')) body.querySelector('#tlGo').addEventListener('click', function(){
+    closeSheet(); tlStartTimer(item);
+  });
+  if(body.querySelector('#tlStop')) body.querySelector('#tlStop').addEventListener('click', function(){
+    closeSheet(); tlStopTimer(item);
+  });
+  body.querySelector('#tlOk').addEventListener('click', function(){
+    var title = body.querySelector('#tlT').value.trim();
+    if(!title){ toastCfg('planTextRequired'); return; }
+    var r = TL.reconcile(sIn.value, eIn.value, parseInt(dIn.value, 10) || 0);
+    if(!r.start){ toastCfg('planTextRequired'); return; }
+    if(!r.end) r.end = TL.toHHMM(TL.clampMin(TL.toMin(r.start) + 60));
+    item.title = title;
+    var note = body.querySelector('#tlN');
+    if(note) item.note = note.value.trim();
+    if(isPlan){
+      item.pStart = r.start; item.pEnd = r.end;
+    } else {
+      item.aStart = r.start; item.aEnd = r.end;
+      if(!item.status) item.status = 'done';
+    }
+    if(isNew) S.plans.push(item);
+    save(function(){ toastCfg(isNew ? 'planAdded' : 'planEdited'); });
+    closeSheet(); renderSchedule(); renderPlan(); renderTasks(); renderRemind();
+  });
+}
+
+/* ---------- 待办拖入时间轴（复制，不移动原待办） ----------
+ * 桌面（鼠标）：按下后移动 >8px 立即提起，不再要求长按——旧实现要求先静止 520ms，
+ *              正常“按下就拖”会在 520ms 前被判为滚动而取消，这是上次失败的主因。
+ * 触摸（iPhone）：保留 520ms 长按提起，避免和页面上下滚动抢手势；提起后用非被动
+ *              touchmove preventDefault 压住滚动。
+ * 落点吸附 5 分钟；时间按「查看日期」落库；拖错地方给轻提示，不产生数据。 */
+var tlDnd = null;   /* { task, ghost, lane } */
+function tlBindTaskDnd(){
+  var box = $('taskWrap');
+  if(!box || box.dataset.tlDnd) return;
+  box.dataset.tlDnd = '1';
+  box.addEventListener('pointerdown', function(ev){
+    if(tlDnd || (ev.button && ev.button !== 0)) return;
+    var row = ev.target.closest && ev.target.closest('.task[data-tid]');
+    if(!row) return;
+    /* 勾选框、更多按钮、内联输入上不发起拖拽，那些地方有自己的交互 */
+    if(ev.target.closest('.check, button, input, .inline-add, [data-action="add-open"]')) return;
+    var task = byId(S.tasks, row.dataset.tid);
+    if(!task) return;
+    var isTouch = ev.pointerType !== 'mouse';
+    var sx = ev.clientX, sy = ev.clientY, timer = null, active = false;
+
+    function stopScroll(e){ if(active) e.preventDefault(); }
+    function cleanup(){
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onCancel);
+      document.removeEventListener('touchmove', stopScroll);
+      if(timer){ clearTimeout(timer); timer = null; }
+    }
+    function clearGhost(){
+      var d = tlDnd;
+      tlDnd = null;
+      if(d){
+        if(d.ghost) d.ghost.remove();
+        if(d.lane) d.lane.classList.remove('is-droptarget');
+      }
+    }
+    function activate(){
+      if(active) return;
+      active = true;
+      var g = el('div','tl-dnd-ghost', task.title);
+      document.body.appendChild(g);
+      tlDnd = { task: task, ghost: g, lane: null };
+      tlDndMove(sx, sy);
+      if(isTouch) document.addEventListener('touchmove', stopScroll, { passive: false });
+    }
+    function onMove(e2){
+      var dx = e2.clientX - sx, dy = e2.clientY - sy;
+      if(!active){
+        if(Math.abs(dx) <= 8 && Math.abs(dy) <= 8) return;
+        if(isTouch){ cleanup(); return; }      /* 触摸：提起前移动 = 只是想滚页面 */
+        activate();                            /* 鼠标：移动即拖 */
+      }
+      tlDndMove(e2.clientX, e2.clientY);
+    }
+    function onUp(e2){
+      var d = tlDnd;
+      cleanup();
+      var wasActive = active;
+      active = false;
+      if(!wasActive || !d) return;
+      clearGhost();
+      /* 400ms 内吞掉拖完后的合成 click，防止误触发待办勾选 */
+      var swallow = function(e3){ e3.stopPropagation(); e3.preventDefault(); };
+      document.addEventListener('click', swallow, true);
+      setTimeout(function(){ document.removeEventListener('click', swallow, true); }, 400);
+      /* 松手点在计划栏上 → 落一条新计划（复制待办，原待办保留） */
+      var hit = document.elementFromPoint(e2.clientX, e2.clientY);
+      var lane = hit && hit.closest && hit.closest('.tl-lane.is-plan');
+      if(!lane){ toast(U('today.tl.toast.dndMiss')); return; }
+      var dur = 60;   /* 拖进来的计划统一默认 1 小时；之后可拖底边自己改 */
+      var rect = lane.getBoundingClientRect();
+      /* rect.top 已是视口坐标（含滚动偏移），不要再 + scrollTop */
+      var atMin = TL.snap((e2.clientY - rect.top) / TL_PX, 5);
+      var s = Math.min(Math.max(0, atMin), 1440 - dur);
+      var e = s + dur;
+      S.plans.push({
+        id: uid('pl'), date: tlDate(), title: task.title, note: task.note || '',
+        done: false, createdAt: Date.now(), status: '',
+        pStart: TL.toHHMM(s), pEnd: TL.toHHMM(e), aStart: '', aEnd: '', srcId: task.id
+      });
+      save(function(){ toast(U('today.tl.toast.added', { start: TL.toHHMM(s), end: TL.toHHMM(e) })); });
+      renderSchedule(); renderPlan(); renderRemind();
+    }
+    function onCancel(){ cleanup(); active = false; clearGhost(); }
+    /* 触摸走 520ms 长按；鼠标不设定时器，等第一次 >8px 移动 */
+    if(isTouch) timer = setTimeout(activate, 520);
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onCancel);
+  });
+}
+/* 拖动跟随：幽灵卡贴指针；悬停计划栏高亮、靠近容器边缘自动滚轴，
+   靠近屏幕上下边缘还会滚页面——否则手机上待办卡和时间轴不同屏时够不着目标。 */
+function tlDndMove(x, y){
+  var d = tlDnd; if(!d) return;
+  d.ghost.style.left = x + 'px';
+  d.ghost.style.top = y + 'px';
+  if(y < 60) window.scrollBy(0, -12);
+  else if(y > (window.innerHeight || 800) - 60) window.scrollBy(0, 12);
+  var hit = document.elementFromPoint(x, y);
+  var lane = hit && hit.closest && hit.closest('.tl-lane.is-plan');
+  if(d.lane && d.lane !== lane) d.lane.classList.remove('is-droptarget');
+  d.lane = lane;
+  d.ghost.classList.toggle('is-over', !!lane);
+  if(!lane) return;
+  lane.classList.add('is-droptarget');
+  var sc = lane.parentNode.parentNode;
+  var r = sc.getBoundingClientRect();
+  if(y < r.top + 48) sc.scrollTop -= 9;
+  else if(y > r.bottom - 48) sc.scrollTop += 9;
+}
+/* 备用入口：待办 ⋯ 菜单「排进安排」——用原来的 findSlot 规则找空档，
+   移动端不想长按拖拽时也能一键复制（结果和拖拽一样，原待办不动）。 */
+function tlAddFromTask(t){
+  if(!t) return;
+  var C = tlCollect();
+  var busy = TL.busyIntervals(C.dayPlans, tlDate(), C.nowMin);
+  C.tpl.forEach(function(x){ busy.push([x.s, Math.min(1440, x.e)]); });
+  busy.sort(function(a, b){ return a[0] - b[0]; });
+  var dur = 60;   /* 与拖拽落库一致：排进来的计划默认 1 小时 */
+  var from = tlIsToday() ? Math.max(0, C.nowMin) : 8*60;
+  var slot = TL.findSlot(busy, dur, from);
+  S.plans.push({
+    id: uid('pl'), date: tlDate(), title: t.title, note: t.note || '',
+    done: false, createdAt: Date.now(), status: '',
+    pStart: slot.start, pEnd: slot.end, aStart: '', aEnd: '', srcId: t.id
+  });
+  save(function(){ toast(U('today.tl.toast.added', { start: slot.start, end: slot.end })); });
+  renderSchedule(); renderPlan(); renderRemind();
+}
+
+/* 「回到现在」滚动 */
+function tlScrollToNow(smooth){
+  var sc = document.querySelector('#schWrap .tl-scroller');
+  if(!sc) return;
+  var nowMin = new Date().getHours()*60 + new Date().getMinutes();
+  var top = Math.max(0, Math.min(1440, nowMin) * TL_PX - sc.clientHeight / 3);
+  if(sc.scrollTo) sc.scrollTo({ top: top, behavior: smooth ? 'smooth' : 'auto' });
+  else sc.scrollTop = top;
+}
+
+function hhmmToMin(s){ return TL.toMin(s); }   /* 兼容旧调用名 */
 function openSchEdit(s){
   var isNew = !s;
   var item = s || { id: uid('s'), title:'', weekday:null, date:todayReal(), start:'08:00', end:'', place:'', note:'' };
@@ -1207,7 +2064,6 @@ function openSchEdit(s){
   });
 }
 function todayReal(){ return fmt(new Date()); }
-function openSchCreate(){ openSchEdit(null); }
 
 /* ==================== 今日汇总渲染 ==================== */
 function renderToday(){
@@ -1216,5 +2072,6 @@ function renderToday(){
   renderTasks();
   renderGoals();
   renderSchedule();
+  renderPlan();      /* 计划模块已从记录页迁入今日页，与上一行的时间轴共用 plans */
   renderFlashes();
 }

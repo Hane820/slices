@@ -18,7 +18,6 @@ bindOnce($('nav'), 'click', function(e){
   if(b) showPage(b.dataset.page);
 });
 
-$('addSch').addEventListener('click', openSchCreate);
 var itemAddEl = $('itemAdd');
 if(itemAddEl) itemAddEl.addEventListener('click', itemAddLog);
 var itemCurEl = $('itemCur');

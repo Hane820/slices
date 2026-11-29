@@ -26,7 +26,6 @@
     'records.legend.more': '多',
     'records.action.toggle': '切换 ▾',
     'records.action.exportPdf': '导出 PDF ↗',
-    'records.tab.plan': '计划',
     'records.tab.timeline': '时间轴',
     'records.tab.month': '月历',
     'records.tab.item': '项目',

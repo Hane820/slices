@@ -191,7 +191,9 @@ test('第二批：今日页插值文案按真实配置渲染', () => {
   assert.equal(U('today.label.dueDate', { m: 12, d: 5 }), '12 月 5 日到期');
   assert.equal(U('today.log.countSub', { unit: '杯' }), '一次算 1 杯，数字改大就是这次记好几个。');
   assert.equal(U('today.field.countLabel', { unit: '杯' }), '几杯');
-  assert.equal(U('today.label.scheduleLeft', { h: 1, m: 5 }), '还有 1 小时 5 分');
+  /* 时间轴改版后 scheduleLeft 三条已删；改用时间轴仍在用的插值 key 锁定 */
+  assert.equal(U('today.tl.elapsed', { h: 0, m: 36 }), '已 0:36');
+  assert.equal(U('today.tl.lateMin', { n: 25 }), '比计划晚 25 分钟');
   assert.equal(U('today.label.routineResetSuffix', { h: 4 }), '，4 点清零');
 });
 

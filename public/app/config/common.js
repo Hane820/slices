@@ -102,7 +102,6 @@
     'common.action.close': '关闭',
     'common.action.new': '+ 新建',
     'common.action.add': '加上',
-    'common.action.addOne': '+ 加一条',
     'common.action.addRecord': '+ 记一条',
     'common.action.showDone': '显示已完成',
     'common.action.collapse': '收起 ▴',
