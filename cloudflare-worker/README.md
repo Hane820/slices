@@ -141,5 +141,5 @@ Dashboard 操作步骤（由项目所有者执行）：
 - 只保存**最新一份**备份（覆盖式），不做历史版本；需要历史可在 R2 控制台手动复制对象。
 - 备份内容不做深度 schema 校验（只验信封 `app/version/data/exportedAt`）——
   恢复时的完整校验由应用端导入流程负责。
-- 前端自动备份调度已实现（`public/app/cloud-backup.js`）：登录后会合并上传、
+- 前端自动备份调度已实现（`public/app/core/cloud-backup.js`）：登录后会合并上传、
   pending 持久化与刷新恢复、guest 五层 fail-closed；v2 pointer 调度接入属后续阶段。
