@@ -44,11 +44,11 @@ B 验证码/会话 ────────────▶ E R2 多用户隔离 
 **目标**：把「身份」从 sessionStorage 的临时标记，升级为长期持久化、可校验、可恢复的单一权威记录；身份取值收敛为 `guest` / `user` 两态；旧版数据在首次启动时被认领或阻断。
 
 **涉及文件**
-- `public/app/identity.js`（重写，保留 `mode()/isGuest()/dbName()` 兼容壳）
-- `public/app/db.js`（`resolveDbName` 两态 + 非法值返回 `null`，不再回落默认库）
-- `public/app/boot.js`（启动决策树；首次初始化；阻断页分支）
-- `public/app/settings.js`（空间状态读取改为新 API）
-- `public/app/guest.js`（认领路径下**不**调用 `OLGuest.prepare()`——它只负责给 `earthonline-guest` 建库种子）
+- `public/app/data/identity.js`（重写，保留 `mode()/isGuest()/dbName()` 兼容壳）
+- `public/app/data/db.js`（`resolveDbName` 两态 + 非法值返回 `null`，不再回落默认库）
+- `public/app/startup/boot.js`（启动决策树；首次初始化；阻断页分支）
+- `public/app/pages/settings.js`（空间状态读取改为新 API）
+- `public/app/core/guest.js`（认领路径下**不**调用 `OLGuest.prepare()`——它只负责给 `earthonline-guest` 建库种子）
 - `scripts/guest-space.test.mjs`（扩充用例）
 - `scripts/space-first-run.test.mjs`（新增：探测 + 认领 + 阻断）
 
@@ -123,8 +123,8 @@ B 验证码/会话 ────────────▶ E R2 多用户隔离 
 - `cloudflare-worker/wrangler.toml`（`[[d1_databases]]`、`[vars]`、secret 清单）
 - `cloudflare-worker/migrations/0001_auth.sql`（新增）
 - `cloudflare-worker/test/auth.test.cjs`（新增）
-- `public/app/auth.js`（新增，前端调用层 + 退出状态机编排）
-- `public/app/identity.js`（调用 `writeLogout()`；`earthonline.logout.v1` journal 读写）
+- `public/app/core/auth.js`（新增，前端调用层 + 退出状态机编排）
+- `public/app/data/identity.js`（调用 `writeLogout()`；`earthonline.logout.v1` journal 读写）
 - `public/app/index.html`（加载 `auth.js`）
 - `public/app/config/settings.js`（登录面板文案 key）
 
@@ -175,12 +175,12 @@ B 验证码/会话 ────────────▶ E R2 多用户隔离 
 **目标**：同一设备支持多个用户库并存；退出/换号只重载；多标签页不串库。
 
 **涉及文件**
-- `public/app/identity.js`（`writeLogin`/`writeLogout` 后广播）
-- `public/app/db.js`（库名两态 + 打开前断言）
-- `public/app/core.js`（快照键加空间前缀）
-- `public/app/migrate.js`（`MARKER_KEY` 改为 `earthonline.migrated.<dbName>`）
-- `public/app/cloud-backup.js`（`STATE_KEY/LEASE_KEY` 改为按 spaceKey）
-- `public/app/boot.js`（storage 事件 → 只读横幅）
+- `public/app/data/identity.js`（`writeLogin`/`writeLogout` 后广播）
+- `public/app/data/db.js`（库名两态 + 打开前断言）
+- `public/app/core/core.js`（快照键加空间前缀）
+- `public/app/data/migrate.js`（`MARKER_KEY` 改为 `earthonline.migrated.<dbName>`）
+- `public/app/core/cloud-backup.js`（`STATE_KEY/LEASE_KEY` 改为按 spaceKey）
+- `public/app/startup/boot.js`（storage 事件 → 只读横幅）
 - `scripts/guest-space.test.mjs`、`scripts/space-isolation.test.mjs`（新增）
 
 **前置条件**：Phase A 完成。
@@ -218,9 +218,9 @@ B 验证码/会话 ────────────▶ E R2 多用户隔离 
 
 **涉及文件**
 - `public/app/migration-space.js`（新增：状态机 + 复制 + 校验）
-- `public/app/settings.js`（迁移询问入口）
-- `public/app/boot.js`（启动时检测未完成迁移 → 阻断式提示）
-- `public/app/core.js`（复用 `readExportSource`）
+- `public/app/pages/settings.js`（迁移询问入口）
+- `public/app/startup/boot.js`（启动时检测未完成迁移 → 阻断式提示）
+- `public/app/core/core.js`（复用 `readExportSource`）
 - `scripts/space-migration.test.mjs`（新增）
 
 **前置条件**：A、C 完成；B 至少「会话可用」（迁移后要上传）。
@@ -266,8 +266,8 @@ B 验证码/会话 ────────────▶ E R2 多用户隔离 
 - `cloudflare-worker/src/index.js`（前缀派生、会话鉴权、object/pointer/status 改造、新增 GET object）
 - `cloudflare-worker/test/auth-isolation.test.cjs`（新增）
 - `cloudflare-worker/test/harness.cjs`（扩充）
-- `public/app/cloud-backup.js`（改用 v2：object → pointer）
-- `public/app/backup-v2-core.js`（已有，补 `fetch` 包装）
+- `public/app/core/cloud-backup.js`（改用 v2：object → pointer）
+- `public/app/data/backup-v2-core.js`（已有，补 `fetch` 包装）
 - `scripts/backup-v2-core.test.cjs`（补充集成断言）
 
 **前置条件**：Phase B（会话可用）。可与 D 并行。
@@ -306,8 +306,8 @@ B 验证码/会话 ────────────▶ E R2 多用户隔离 
 
 **涉及文件**
 - `public/app/cloud-restore.js`（新增）
-- `public/app/settings.js`（恢复入口 + 冲突面板）
-- `public/app/migrate.js`（导出「整库替换」事务能力，或复用 import 路径）
+- `public/app/pages/settings.js`（恢复入口 + 冲突面板）
+- `public/app/data/migrate.js`（导出「整库替换」事务能力，或复用 import 路径）
 - `scripts/restore.test.mjs`（新增）
 
 **前置条件**：Phase E。
@@ -345,7 +345,7 @@ B 验证码/会话 ────────────▶ E R2 多用户隔离 
 **目标**：一张两态空间卡片 + 一个 ⓘ 弹窗 + 登录/迁移/管理三套 Sheet + 一个常驻空间标识。
 
 **涉及文件**
-- `public/app/settings.js`（`renderGuestSet` 重写为 `renderSpaceCard`）
+- `public/app/pages/settings.js`（`renderGuestSet` 重写为 `renderSpaceCard`）
 - `public/app/index.html`（`#guestSet` → `#spaceSet`；新增 sheet 容器；顶栏空间标识容器）
 - `public/app/config/settings.js`（新增 key：`settings.space.*`、`settings.space.badge.*`、`settings.signin.*`、`settings.migrate.*`、`settings.info.*`）
 - `public/app/base.css` / `settings.css`（卡片、标识与弹窗样式）
@@ -434,17 +434,17 @@ B 验证码/会话 ────────────▶ E R2 多用户隔离 
 
 | 文件 | A | B | C | D | E | F | G | H |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| `public/app/identity.js` | ● | ● | ● | | | | | |
-| `public/app/auth.js`（新增） | | ● | | | | | ● | |
-| `public/app/db.js` | ● | | ● | | | | | |
-| `public/app/boot.js` | ● | | ● | ● | | | | |
-| `public/app/guest.js` | ● | | | | | | | |
-| `public/app/core.js` | | | ● | ● | | | | |
-| `public/app/migrate.js` | | | ● | | | ● | | |
-| `public/app/cloud-backup.js` | | | ● | | ● | | | |
+| `public/app/data/identity.js` | ● | ● | ● | | | | | |
+| `public/app/core/auth.js`（新增） | | ● | | | | | ● | |
+| `public/app/data/db.js` | ● | | ● | | | | | |
+| `public/app/startup/boot.js` | ● | | ● | ● | | | | |
+| `public/app/core/guest.js` | ● | | | | | | | |
+| `public/app/core/core.js` | | | ● | ● | | | | |
+| `public/app/data/migrate.js` | | | ● | | | ● | | |
+| `public/app/core/cloud-backup.js` | | | ● | | ● | | | |
 | `public/app/migration-space.js` | | | | ● | | | | |
 | `public/app/cloud-restore.js` | | | | | | ● | | |
-| `public/app/settings.js` | ● | | | ● | | ● | ● | |
+| `public/app/pages/settings.js` | ● | | | ● | | ● | ● | |
 | `public/app/index.html` | | ● | | | | | ● | |
 | `public/app/config/settings.js` | | ● | | | | | ● | |
 | `cloudflare-worker/src/*` | | ● | | | ● | | | ● |

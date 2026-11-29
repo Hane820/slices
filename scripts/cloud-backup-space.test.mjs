@@ -19,7 +19,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const APP = path.join(ROOT, 'public', 'app');
-const SRC = fs.readFileSync(path.join(APP, 'cloud-backup.js'), 'utf8');
+const SRC = fs.readFileSync(path.join(APP, 'core/cloud-backup.js'), 'utf8');
 
 /* settings.js 的 Auth 文案已迁入文案中心（U()）；测试桩从真实配置加载 U，
    断言继续对准实际显示值，不手写中文映射。 */
@@ -391,7 +391,7 @@ test('静态：身份门禁在真实执行入口（run）也生效，不靠 UI �
 });
 
 test('静态：启动完成（finishBoot）后才按身份启动备份，init 不直接开跑', () => {
-  const boot = fs.readFileSync(path.join(APP, 'boot.js'), 'utf8');
+  const boot = fs.readFileSync(path.join(APP, 'startup/boot.js'), 'utf8');
   const start = boot.indexOf('function finishBoot()');
   assert.ok(start >= 0);
   const body = boot.slice(start, boot.indexOf('\n}', start) + 2);
@@ -410,7 +410,7 @@ test('静态：前端不伪造 Access 凭证、不打印备份内容', () => {
 
 /* ---------------- 设置页渲染：guest / user 两种身份的真实文案与操作 ---------------- */
 
-const SETTINGS_SRC = fs.readFileSync(path.join(APP, 'settings.js'), 'utf8');
+const SETTINGS_SRC = fs.readFileSync(path.join(APP, 'pages/settings.js'), 'utf8');
 
 function extractFn(name) {
   const start = SETTINGS_SRC.indexOf('function ' + name + '(');

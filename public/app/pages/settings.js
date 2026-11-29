@@ -34,9 +34,9 @@ function renderSettings(){
   rrm.appendChild(el('div','row-t',U('settings.daycut.title')));
   rrm.appendChild(el('div','row-s',U('settings.daycut.subtitle')));
   rr.appendChild(rrm);
-  rr.appendChild(el('div','row-a', '凌晨 ' + S.settings.resetHour + ':00'));
+  rr.appendChild(el('div','row-a', U('settings.daycut.value', { h: S.settings.resetHour })));
   rr.addEventListener('click', function(){
-    askNumber('几点算新的一天（0-6 点）', S.settings.resetHour, 0, 6, function(v){
+    askNumber(U('settings.daycut.ask'), S.settings.resetHour, 0, 6, function(v){
       S.settings.resetHour = v; save(function(){ toastCfg('resetHourSaved'); }); renderSettings(); renderToday();
     });
   });
@@ -88,7 +88,7 @@ function renderSettings(){
   dataRow(U('settings.data.restoreBackup.title'), U('settings.data.restoreBackup.subtitle'), importJSON);
   dataRow(U('settings.data.clearAll.title'), U('settings.data.clearAll.subtitle'), function(){
     if(bizWriteBlocked()){ bizWriteBlockedNotice(); return; }   /* idb 模式：入口拦截，S 不被清空 */
-    confirmBox('清空全部数据？', '所有待办、标记、记录、训练都会消失，而且找不回来。', function(){
+    confirmBox(U('settings.confirm.clearAllTitle'), U('settings.confirm.clearAllBody'), function(){
       S = defaults();
       normalize();
       save(); renderAll(); toastCfg('allDataCleared');
@@ -357,7 +357,7 @@ function renderCloudSet(){
 
 function askNumber(title, cur, min, max, cb){
   openModal({
-    title: title, sub: min + ' 到 ' + max + ' 之间', input:true, value:String(cur), numeric:true, okText:'保存',
+    title: title, sub: U('settings.modal.rangeSub', { a: min, b: max }), input:true, value:String(cur), numeric:true, okText:U('settings.action.save'),
     onOk:function(v){
       var n = parseInt(v, 10);
       if(isNaN(n) || n < min || n > max){ toastCfg('numberOutOfRange', { min: min, max: max }); return; }
@@ -375,12 +375,12 @@ function openPenEdit(existing, after){
     name: existing ? existing.name : ''
   };
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">' + (existing ? '改这个标记' : '新建一个标记') + '</div>' +
-    '<div class="shd-s">挑个颜色、起个名字，月历上就会用它画一条色道。</div></div>' +
-    '<div class="pv-sec">颜色</div><div class="swatches" id="swW"></div>' +
-    '<div class="pv-sec">名字</div><input class="inp" id="penN" maxlength="6" placeholder="比如「有点累」" value="' + esc(draft.name) + '">' +
-    '<div class="acts">' + (existing ? '<button class="btn d fx" id="penDel">删除</button>' : '') +
-      '<button class="btn g" id="penNo">取消</button><button class="btn p" id="penOk">保存</button></div>'
+    '<div class="shd"><div class="shd-t">' + (existing ? UH('settings.pen.editTitle') : UH('settings.pen.newTitle')) + '</div>' +
+    '<div class="shd-s">' + UH('settings.pen.hint') + '</div></div>' +
+    '<div class="pv-sec">' + UH('settings.pen.colorLabel') + '</div><div class="swatches" id="swW"></div>' +
+    '<div class="pv-sec">' + UH('settings.label.name') + '</div><input class="inp" id="penN" maxlength="6" placeholder="' + UH('settings.pen.phName') + '" value="' + esc(draft.name) + '">' +
+    '<div class="acts">' + (existing ? '<button class="btn d fx" id="penDel">' + UH('settings.action.delete') + '</button>' : '') +
+      '<button class="btn g" id="penNo">' + UH('common.action.cancel') + '</button><button class="btn p" id="penOk">' + UH('settings.action.save') + '</button></div>'
   );
   /* 编辑结束：有 after 就回日期详情，否则退回记录页 */
   function exit(){
@@ -410,7 +410,7 @@ function openPenEdit(existing, after){
   if(existing){
     body.querySelector('#penDel').addEventListener('click', function(){
       if(S.pens.length <= 1){ toastCfg('lastMarkerProtected'); return; }
-      confirmBox('删掉这个标记？', '用过它的日期会变回空白。', function(){
+      confirmBox(U('settings.confirm.deletePenTitle'), U('settings.confirm.deletePenBody'), function(){
         S.pens = S.pens.filter(function(y){ return y.id !== existing.id; });
         for(var k in S.marks){ S.marks[k].items = (S.marks[k].items || []).filter(function(it){ return it.penId !== existing.id; }); if(!S.marks[k].items.length) delete S.marks[k]; }
         save(function(){ toastCfg('markerDeleted'); }); exit();
@@ -446,15 +446,15 @@ function openFocusEdit(it, isNew){
   var unit = it ? focusUnit(it) : '分钟';
   var custom = FOCUS_UNITS.indexOf(unit) < 0;
   var goalVal = (it && it.goal && +it.goal.value > 0) ? +it.goal.value : 30;
-  var html = '<div class="shd"><div class="shd-t">' + (isNew ? '加一条重点' : '改这条重点') + '</div>' +
-    '<div class="shd-s">点首页这张卡记一次：计时类填分钟，计数类点一下 +1。</div></div>' +
-    '<div class="field"><div class="field-l">名字</div><input class="inp" id="fxName" maxlength="20" placeholder="喝水 / 拉伸 / 背单词" value="' + esc(it ? it.text : '') + '"></div>' +
-    '<div class="field"><div class="field-l">输入方式</div><div class="chips" id="fxMode">' +
-      '<button class="chip' + (mode === 'multi' ? ' on' : '') + '" data-m="multi">多选</button>' +
-      '<button class="chip' + (mode === 'text' ? ' on' : '') + '" data-m="text">自填</button>' +
+  var html = '<div class="shd"><div class="shd-t">' + (isNew ? UH('settings.focus.newTitle') : UH('settings.focus.editTitle')) + '</div>' +
+    '<div class="shd-s">' + UH('settings.focus.hint') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('settings.label.name') + '</div><input class="inp" id="fxName" maxlength="20" placeholder="' + UH('settings.focus.phName') + '" value="' + esc(it ? it.text : '') + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('settings.focus.modeLabel') + '</div><div class="chips" id="fxMode">' +
+      '<button class="chip' + (mode === 'multi' ? ' on' : '') + '" data-m="multi">' + UH('settings.focus.modeMulti') + '</button>' +
+      '<button class="chip' + (mode === 'text' ? ' on' : '') + '" data-m="text">' + UH('settings.focus.modeText') + '</button>' +
     '</div></div>' +
     '<div id="fxModeBox"></div>' +
-    '<div class="field"><div class="field-l">每天目标</div>' +
+    '<div class="field"><div class="field-l">' + UH('settings.focus.goalLabel') + '</div>' +
       '<div class="fx-goal-row">' +
         '<div class="fx-goal-main" id="fxGoalBox">' +
           '<input class="fx-num" id="fxGoal" type="number" inputmode="decimal" step="any" min="0" placeholder="—" value="' + fmtNum(goalVal) + '">' +
@@ -462,13 +462,13 @@ function openFocusEdit(it, isNew){
             FOCUS_UNITS.map(function(u){ return '<option value="' + u + '">' + u + '</option>'; }).join('') +
             '<option value="自定义">自定义</option>' +
           '</select></span>' +
-          '<input class="fx-num fx-num-custom" id="fxUnitCustom" maxlength="4" placeholder="单位">' +
+          '<input class="fx-num fx-num-custom" id="fxUnitCustom" maxlength="4" placeholder="' + UH('settings.focus.phUnit') + '">' +
         '</div>' +
-        '<button class="chip ghost fx-no-goal" id="fxNoGoal">不设目标</button>' +
+        '<button class="chip ghost fx-no-goal" id="fxNoGoal">' + UH('settings.focus.noGoal') + '</button>' +
       '</div>' +
     '</div>' +
-    '<div class="acts"><button class="btn g" id="fxNo">取消</button><button class="btn p" id="fxOk">保存</button></div>' +
-    (isNew ? '' : '<button class="fx-del" id="fxDel">删除此条目</button>');
+    '<div class="acts"><button class="btn g" id="fxNo">' + UH('common.action.cancel') + '</button><button class="btn p" id="fxOk">' + UH('settings.action.save') + '</button></div>' +
+    (isNew ? '' : '<button class="fx-del" id="fxDel">' + UH('settings.focus.delItem') + '</button>');
 
   var body = openSheet(html);
 
@@ -476,13 +476,13 @@ function openFocusEdit(it, isNew){
   function renderModeBox(){
     var box = body.querySelector('#fxModeBox');
     if(mode === 'multi'){
-      box.innerHTML = '<div class="field"><div class="field-l">选项（至少 1 个，点一下删掉）</div>' +
+      box.innerHTML = '<div class="field"><div class="field-l">' + UH('settings.focus.optLabel') + '</div>' +
         '<div class="chips" id="fxOpts">' +
           opts.map(function(o, i){
             return '<button class="chip" data-i="' + i + '">' + esc(o) + '<span class="opt-x">×</span></button>';
           }).join('') +
         '</div>' +
-        '<div class="opt-add"><input class="inp" id="fxOptIn" maxlength="8" placeholder="加一个选项，比如 跑步"><button class="btn g" id="fxOptAdd">加上</button></div>' +
+        '<div class="opt-add"><input class="inp" id="fxOptIn" maxlength="8" placeholder="' + UH('settings.focus.phOption') + '"><button class="btn g" id="fxOptAdd">' + UH('common.action.add') + '</button></div>' +
       '</div>';
       box.querySelectorAll('#fxOpts .chip').forEach(function(c){
         c.addEventListener('click', function(){
@@ -500,8 +500,8 @@ function openFocusEdit(it, isNew){
         if(again) again.focus();
       });
     }else{
-      box.innerHTML = '<div class="field"><div class="field-l">字段名</div><input class="inp" id="fxLbl" maxlength="8" placeholder="比如 学了什么" value="' + esc(lbl) + '"></div>' +
-        '<div class="field"><div class="field-l">占位提示</div><input class="inp" id="fxPh" maxlength="24" placeholder="输入框里的灰色提示，比如 高数 / 单词…" value="' + esc(phv) + '"></div>';
+      box.innerHTML = '<div class="field"><div class="field-l">' + UH('settings.focus.fieldLabel') + '</div><input class="inp" id="fxLbl" maxlength="8" placeholder="' + UH('settings.focus.phField') + '" value="' + esc(lbl) + '"></div>' +
+        '<div class="field"><div class="field-l">' + UH('settings.focus.phHintLabel') + '</div><input class="inp" id="fxPh" maxlength="24" placeholder="' + UH('settings.focus.phHint') + '" value="' + esc(phv) + '"></div>';
       body.querySelector('#fxLbl').addEventListener('input', function(){ lbl = this.value; });
       body.querySelector('#fxPh').addEventListener('input', function(){ phv = this.value; });
     }
@@ -579,7 +579,7 @@ function openFocusEdit(it, isNew){
         renderModeBox();
       }
       if(dirty){
-        confirmBox('切换输入方式？', '会清掉已填的' + (mode === 'multi' ? '选项' : '字段设置') + '。', doSwitch, { okText: '确定切换' });
+        confirmBox(U('settings.focus.confirmSwitchTitle'), U('settings.focus.confirmSwitchBody', { what: (mode === 'multi' ? U('settings.focus.wordOption') : U('settings.focus.wordField')) }), doSwitch, { okText: U('settings.focus.confirmSwitchOk') });
       }else{
         doSwitch();
       }
@@ -614,7 +614,7 @@ function openFocusEdit(it, isNew){
   if(!isNew){
     body.querySelector('#fxDel').addEventListener('click', function(){
       var pos = S.settings.focusItems.indexOf(it);
-      confirmBox('删除这条重点？', '删除「' + it.text + '」？此操作不可撤销。', function(){
+      confirmBox(U('settings.focus.confirmDeleteTitle'), U('settings.focus.confirmDeleteBody', { name: it.text }), function(){
         closeSheet();
         S.settings.focusItems = S.settings.focusItems.filter(function(x){ return x !== it; });
         save(function(){
@@ -626,7 +626,7 @@ function openFocusEdit(it, isNew){
         });
         renderGoals();
         if(currentPage === 'pRecords') renderProject();
-      }, { okText: '确认删除' });
+      }, { okText: U('settings.focus.confirmDeleteOk') });
     });
   }
 }
@@ -654,13 +654,13 @@ function openSceneEdit(id, onDone){
   var sc = isNew ? null : byId(S.scenes, id);
   if(!isNew && !sc) return;
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">' + (isNew ? '新建一个情况' : '编辑情况') + '</div>' +
-    '<div class="shd-s">' + (isNew ? '会出现在决策页「你现在是什么情况」里，建议库里也能绑到它。' : (sc.sys ? '系统自带：不能删，可以改名或停用。' : '自己加的情况，可以改、删、调顺序。')) + '</div></div>' +
-    '<div class="field"><div class="field-l">名称</div><input class="inp" id="scN" maxlength="12" value="' + esc(sc ? sc.name : '') + '" placeholder="比如：等项目"></div>' +
-    '<div class="field"><div class="field-l">一句话说明（可空）</div><input class="inp" id="scD" maxlength="30" value="' + esc(sc ? sc.desc : '') + '" placeholder="卡片下方的小字"></div>' +
-    (!isNew ? '<div class="row" style="border-top:none"><div class="row-main"><div class="row-t">在决策页显示</div><div class="row-s">停用只是不出现，绑定的建议和记录都在</div></div><div class="row-a"><button class="sw' + (sc.enabled ? ' on' : '') + '" id="scE"></button></div></div>' : '') +
-    '<div class="acts">' + (!isNew && !sc.sys ? '<button class="btn d fx" id="scDel">删除</button>' : '') +
-      '<button class="btn g" id="scNo">取消</button><button class="btn p" id="scOk">保存</button></div>'
+    '<div class="shd"><div class="shd-t">' + (isNew ? UH('settings.scene.newTitle') : UH('settings.scene.editTitle')) + '</div>' +
+    '<div class="shd-s">' + (isNew ? UH('settings.scene.hintNew') : (sc.sys ? UH('settings.scene.hintSys') : UH('settings.scene.hintCustom'))) + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('settings.scene.nameLabel') + '</div><input class="inp" id="scN" maxlength="12" value="' + esc(sc ? sc.name : '') + '" placeholder="' + UH('settings.scene.phName') + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('settings.scene.descLabel') + '</div><input class="inp" id="scD" maxlength="30" value="' + esc(sc ? sc.desc : '') + '" placeholder="' + UH('settings.scene.phDesc') + '"></div>' +
+    (!isNew ? '<div class="row" style="border-top:none"><div class="row-main"><div class="row-t">' + UH('settings.scene.showLabel') + '</div><div class="row-s">' + UH('settings.scene.showHint') + '</div></div><div class="row-a"><button class="sw' + (sc.enabled ? ' on' : '') + '" id="scE"></button></div></div>' : '') +
+    '<div class="acts">' + (!isNew && !sc.sys ? '<button class="btn d fx" id="scDel">' + UH('settings.action.delete') + '</button>' : '') +
+      '<button class="btn g" id="scNo">' + UH('common.action.cancel') + '</button><button class="btn p" id="scOk">' + UH('settings.action.save') + '</button></div>'
   );
   var enabled = sc ? sc.enabled !== false : true;
   var sw = body.querySelector('#scE');
@@ -686,7 +686,7 @@ function openSceneEdit(id, onDone){
   });
   var delBtn = body.querySelector('#scDel');
   if(delBtn) delBtn.addEventListener('click', function(){
-    confirmBox('删除「' + sc.name + '」？', '只删这个情况本身：过去的决策记录和绑定的建议都不受影响。', function(){
+    confirmBox(U('settings.confirm.deleteSceneTitle', { name: sc.name }), U('settings.confirm.deleteSceneBody'), function(){
       /* 只清建议里对这个情况的引用（建议本身保留）；历史决策记录存的是 id，原样保留 */
       S.suggestions.forEach(function(sg){
         if(Array.isArray(sg.scenes) && sg.scenes.indexOf(sc.id) >= 0){

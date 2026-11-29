@@ -25,8 +25,8 @@ function buildCandidates(filterCat){
     }
     out.push({
       key:'task:' + t.id, src:'task', ref:t,
-      name:t.title, sub:'你清单里还没勾的', duration:t.duration || 0,
-      catLabel: t.cat === CAT_MUST ? '待办 · 必须处理' : '待办 · 今天想完成',
+      name:t.title, sub:U('decide.task.subUndone'), duration:t.duration || 0,
+      catLabel: t.cat === CAT_MUST ? U('decide.task.catMust') : U('decide.task.catWant'),
       why:'', score: t.cat === CAT_MUST ? 6 : 3
     });
   });
@@ -196,9 +196,9 @@ function renderSceneResult(k){
   box.innerHTML = '';
   var head = el('div','sec');
   head.style.marginTop = '16px';
-  head.innerHTML = '<span class="sec-t strong">' + esc(sceneName(k)) + ' · 可以做的事</span><span class="sec-line"></span>';
+  head.innerHTML = '<span class="sec-t strong">' + esc(sceneName(k)) + ' · ' + UH('decide.scene.canDoSuffix') + '</span><span class="sec-line"></span>';
   box.appendChild(head);
-  box.appendChild(el('div','scene-note','你选了「' + sceneName(k) + '」。下面这些绑在这个情境上，可以在建议库里改。'));
+  box.appendChild(el('div','scene-note', U('decide.scene.note', { scene: sceneName(k) })));
 
   var list = sceneSuggestions(k);
   if(!list.length){
@@ -252,7 +252,7 @@ function addAsTask(c, btnEl){
   if(btnEl){
     btnEl.textContent = '已加入';
     btnEl.disabled = true;
-    setTimeout(function(){ if(btnEl){ btnEl.textContent = '加入待办'; btnEl.disabled = false; } }, 1400);
+    setTimeout(function(){ if(btnEl){ btnEl.textContent = U('decide.action.addToTodo'); btnEl.disabled = false; } }, 1400);
   }
   toastCfg('taskAddedToday');
 }
@@ -307,10 +307,16 @@ var pomoLock = false;
 
 /* 本次专注时长的唯一真源（总秒数）：预设/输入/条目配置都写它，startPomo 只读它 */
 var pomoDraft = { duration: 1500 };
-var POMO_PRESETS = [
-  { s:60,   n:'1 分钟' }, { s:300,  n:'5 分钟' }, { s:900,  n:'15 分钟' },
-  { s:1500, n:'25 分钟' }, { s:2700, n:'45 分钟' }
-];
+/* 预设时长只保留秒数；按钮文案在 pomoPresetChips() 里按静态 key 拼，
+   避免「数组里塞已翻译字符串」这种既不能校验又会在加载顺序变化时固化的写法 */
+var POMO_PRESETS = [60, 300, 900, 1500, 2700];
+function pomoPresetChips(){
+  return '<button class="chip" data-s="60">' + UH('decide.pomo.min1') + '</button>' +
+    '<button class="chip" data-s="300">' + UH('decide.pomo.min5') + '</button>' +
+    '<button class="chip" data-s="900">' + UH('decide.pomo.min15') + '</button>' +
+    '<button class="chip" data-s="1500">' + UH('decide.pomo.min25') + '</button>' +
+    '<button class="chip" data-s="2700">' + UH('decide.pomo.min45') + '</button>';
+}
 function setPomoDuration(sec){
   sec = Math.max(1, Math.round(+sec || 0));
   pomoDraft.duration = sec;
@@ -348,17 +354,17 @@ function pomoTitleFlash(){
   var on = false;
   titleTimer = setInterval(function(){
     on = !on;
-    document.title = on ? ('✅ 完成了 - ' + titleBase) : titleBase;
+    document.title = on ? U('decide.pomo.titleDone', { title: titleBase }) : titleBase;
   }, 900);
   document.addEventListener('visibilitychange', pomoTitleOnVisible);
   window.addEventListener('focus', pomoTitleStop);
   document.addEventListener('pointerdown', pomoTitleStop);
 }
 function pomoNotifyDone(name){
-  var title = '番茄钟完成 · ' + name;
+  var title = U('decide.pomo.notifyTitle', { name: name });
   if(typeof Notification !== 'undefined' && Notification.permission === 'granted'){
     try{
-      var n = new Notification(title, { body:'时间到了，回来看看做完了没', tag:'pomo-done' });
+      var n = new Notification(title, { body:U('decide.pomo.notifyBody'), tag:'pomo-done' });
       n.onclick = function(){ try{ window.focus(); }catch(e){} n.close(); };
       return;
     }catch(e){}
@@ -377,7 +383,7 @@ function pomoFocusDone(logId, actual){
 
 function pomoResetBtn(p){
   if(p && p.btnEl && p.btnEl.isConnected){
-    p.btnEl.textContent = p.btnText || '现在开始';
+    p.btnEl.textContent = p.btnText || U('decide.action.startNow');
     p.btnEl.disabled = false;
   }
 }
@@ -402,7 +408,7 @@ function pomoBigOn(){
   if(!box || box.classList.contains('big')) return;
   box.classList.add('big');
   var ex = document.getElementById('pomoExit');
-  if(ex) ex.textContent = '收起';
+  if(ex) ex.textContent = U('decide.action.collapse');
   toastCfg('fullscreenFallback');
 }
 function pomoLeaveBig(){
@@ -411,7 +417,7 @@ function pomoLeaveBig(){
   if(box && box.classList.contains('big')){
     box.classList.remove('big');
     var ex = document.getElementById('pomoExit');
-    if(ex) ex.textContent = '退出全屏';
+    if(ex) ex.textContent = U('decide.action.exitFullscreen');
   }
 }
 function pomoFsEnter(){
@@ -591,14 +597,14 @@ function cancelPomo(){
   var logId = pomo.logId;
   var wasFs = !!pomoFsEl();
   if(wasFs) pomoFsExit();
-  confirmBox('取消本次专注？', '本次时长不会计入统计。', function(){
+  confirmBox(U('decide.confirm.cancelPomoTitle'), U('decide.confirm.cancelPomoBody'), function(){
     var notify = function(){ toastCfg('pomoCancelled'); };
     if(logId){
       S.decisionLog = S.decisionLog.filter(function(x){ return x.id !== logId; });
       save(notify);
     }else notify();
     removePomo();
-  }, { okText:'确认取消', focusCancel:true });
+  }, { okText:U('decide.action.confirmCancel'), focusCancel:true });
   pomoLock = false;   /* 等她在弹窗里做决定，浮窗按钮先别锁死 */
 }
 
@@ -611,7 +617,7 @@ function startPomo(c, btnEl){
 
   /* 记下按钮本来的字，取消/完成之后照着还原 */
   if(btnEl && !btnEl.dataset.on) btnEl.dataset.on = btnEl.textContent.trim();
-  var btnText = btnEl ? (btnEl.dataset.on || '现在开始') : '';
+  var btnText = btnEl ? (btnEl.dataset.on || U('decide.action.startNow')) : '';
   removePomo();
   pomo = { total: total, left: total, running: true, name: c.name,
            suggId: c.ref ? c.ref.id : '', btnEl: btnEl, btnText: btnText,
@@ -621,14 +627,14 @@ function startPomo(c, btnEl){
   box.innerHTML =
     '<div class="pomo-h"><span class="pomo-n" id="pomoName"></span>' +
       '<button class="pomo-ico" id="pomoFs" title="全屏专注">⛶</button>' +
-      '<button class="pomo-ico wide" id="pomoExit" title="退出全屏">退出全屏</button>' +
+      '<button class="pomo-ico wide" id="pomoExit" title="退出全屏">' + UH('decide.action.exitFullscreen') + '</button>' +
     '</div>' +
     '<div class="pomo-t" id="pomoTime"></div>' +
     '<div class="pomo-bar"><i id="pomoBar" style="width:100%"></i></div>' +
     '<div class="pomo-acts">' +
-      '<button class="pomo-btn" id="pomoPause">暂停</button>' +
-      '<button class="pomo-btn p" id="pomoDone">完成</button>' +
-      '<button class="pomo-btn ghost" id="pomoCancel">取消</button>' +
+      '<button class="pomo-btn" id="pomoPause">' + UH('decide.pomo.pause') + '</button>' +
+      '<button class="pomo-btn p" id="pomoDone">' + UH('decide.pomo.done') + '</button>' +
+      '<button class="pomo-btn ghost" id="pomoCancel">' + UH('common.action.cancel') + '</button>' +
     '</div>';
   document.body.appendChild(box);
   document.body.classList.add('pomo-on');
@@ -640,7 +646,7 @@ function startPomo(c, btnEl){
   box.querySelector('#pomoPause').addEventListener('click', function(){
     if(!pomo || pomoLock) return;
     pomo.running = !pomo.running;
-    this.textContent = pomo.running ? '暂停' : '继续';
+    this.textContent = pomo.running ? U('decide.pomo.pause') : U('decide.pomo.resume');
   });
   box.querySelector('#pomoDone').addEventListener('click', finishPomo);
   box.querySelector('#pomoCancel').addEventListener('click', cancelPomo);
@@ -668,7 +674,7 @@ function startPomo(c, btnEl){
 
   toastCfg('pomoStarted', { time: fmtPomo(total) });
   pomoAskNotification();                /* 首次点「现在开始」时请求权限，用户手势内 */
-  if(btnEl){ btnEl.textContent = '计时中'; }
+  if(btnEl){ btnEl.textContent = U('decide.pomo.running'); }
 }
 
 /* ---------- 随机结果单卡 ---------- */
@@ -683,7 +689,7 @@ function renderDecisionResult(){
   if(c.sub) card.appendChild(el('div','res-d', c.sub));
   var meta = el('div','res-meta');
   if(c.catLabel) meta.appendChild(el('span','mtag', c.catLabel));
-  if(c.duration) meta.appendChild(el('span','mtag', '大约 ' + durText(c.duration)));
+  if(c.duration) meta.appendChild(el('span','mtag', U('decide.result.approx', { time: durText(c.duration) })));
   card.appendChild(meta);
   var acts = el('div','res-acts');
   var go = el('button','btn p',U('decide.action.startNow'));
@@ -735,6 +741,14 @@ function catTone(c){
 function catTag(c){
   return el('span', 'lib-cat ' + catTone(c), c || '其它');
 }
+/* 适合时段：静态分支取 key。返回值直接拼进 innerHTML，所以用 UH 先转义 */
+function timeLabel(k){
+  if(k === 'morning') return UH('decide.times.morning');
+  if(k === 'afternoon') return UH('decide.times.afternoon');
+  if(k === 'evening') return UH('decide.times.evening');
+  if(k === 'night') return UH('decide.times.night');
+  return UH('decide.times.any');
+}
 function libCats(){
   var set = {};
   S.suggestions.forEach(function(sg){ set[sg.cat] = 1; });
@@ -762,7 +776,7 @@ function renderLib(){
   var total = list.length;
   if(!libOpen) list = list.slice(0, 6);
   if(!list.length){
-    box.appendChild(el('div','empty', libQuery ? '没找到「' + libQuery + '」相关的建议。' : '这个分类下还没有建议，点「+ 新建」加一条。'));
+    box.appendChild(el('div','empty', libQuery ? U('decide.empty.libSearch', { q: libQuery }) : U('decide.empty.libCat')));
     return;
   }
   list.forEach(function(sg){
@@ -783,7 +797,7 @@ function renderLib(){
     if(sg.duration) d.appendChild(el('span', null, durText(sg.duration)));
     if(!sg.random) d.appendChild(el('span', null, U('decide.label.notRandom')));
     if((sg.scenes||[]).length){
-      d.appendChild(el('span', null, '情境：' + sg.scenes.map(sceneName).join('、')));
+      d.appendChild(el('span', null, U('decide.label.scenes', { list: sg.scenes.map(sceneName).join('、') })));
     }
     item.appendChild(d);
     item.addEventListener('click', function(){ openSuggEdit(sg); });
@@ -791,7 +805,7 @@ function renderLib(){
   });
 
   if(total > 6){
-    var more = el('button','tl-load', libOpen ? '收起' : ('展开全部 ' + total + ' 条'));
+    var more = el('button','tl-load', libOpen ? U('decide.action.collapse') : U('decide.action.expandAll', { n: total }));
     more.style.margin = '10px 0 4px';
     more.addEventListener('click', function(){ libOpen = !libOpen; renderLib(); });
     box.appendChild(more);
@@ -805,30 +819,30 @@ function openSuggEdit(sg){
     return '<button class="chip' + ((item.scenes||[]).indexOf(sc.id) >= 0 ? ' on' : '') + '" data-k="' + esc(sc.id) + '">' + esc(sc.name) + '</button>';
   }).join('');
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">' + (isNew ? '新建一条建议' : '改这条建议') + '</div>' +
-    '<div class="shd-s">给它绑上情境，选那个情境时就会出现。</div></div>' +
-    '<div class="field"><div class="field-l">做什么</div><input class="inp" id="sgN" maxlength="24" placeholder="写一件具体的事" value="' + esc(item.name) + '"></div>' +
-    '<div class="field"><div class="field-l">分类</div><input class="inp" id="sgC" maxlength="8" list="libCatList" value="' + esc(item.cat) + '">' +
+    '<div class="shd"><div class="shd-t">' + (isNew ? UH('decide.sheet.newSuggestion') : UH('decide.sheet.editSuggestion')) + '</div>' +
+    '<div class="shd-s">' + UH('decide.hint.suggestionScene') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.what') + '</div><input class="inp" id="sgN" maxlength="24" placeholder="' + UH('decide.placeholder.suggestionName') + '" value="' + esc(item.name) + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.category') + '</div><input class="inp" id="sgC" maxlength="8" list="libCatList" value="' + esc(item.cat) + '">' +
       '<datalist id="libCatList">' + cats.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>' +
-    '<div class="field"><div class="field-l">专注时长</div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.duration') + '</div>' +
       '<div class="chips" id="sgQuick">' +
-        POMO_PRESETS.map(function(p){ return '<button class="chip" data-s="' + p.s + '">' + p.n + '</button>'; }).join('') +
+        pomoPresetChips() +
       '</div>' +
       '<div class="dur-row">' +
-        '<input class="inp" id="sgM" type="number" inputmode="numeric" min="0" max="599" value="' + durParts(item.duration).m + '"><span>分</span>' +
-        '<input class="inp" id="sgS" type="number" inputmode="numeric" min="0" max="59" value="' + durParts(item.duration).s + '"><span>秒</span>' +
+        '<input class="inp" id="sgM" type="number" inputmode="numeric" min="0" max="599" value="' + durParts(item.duration).m + '"><span>' + UH('decide.unit.minute') + '</span>' +
+        '<input class="inp" id="sgS" type="number" inputmode="numeric" min="0" max="59" value="' + durParts(item.duration).s + '"><span>' + UH('decide.unit.second') + '</span>' +
       '</div></div>' +
-    '<div class="field"><div class="field-l">什么时候适合</div><div class="chips" id="sgT">' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.whenFit') + '</div><div class="chips" id="sgT">' +
       ['morning','afternoon','evening','night','any'].map(function(k){
         return '<button class="chip' + ((item.times||[]).indexOf(k) >= 0 ? ' on' : '') + '" data-k="' + k + '">' +
-          ({morning:'上午',afternoon:'下午',evening:'傍晚',night:'夜里',any:'随时'})[k] + '</button>';
+          timeLabel(k) + '</button>';
       }).join('') + '</div></div>' +
-    '<div class="field"><div class="field-l">适用情境（可多选）</div><div class="chips" id="sgSc">' + sceneHtml + '</div></div>' +
-    '<div class="field"><div class="field-l">一句话备注</div><input class="inp" id="sgX" maxlength="30" placeholder="具体怎么做" value="' + esc(item.note || '') + '"></div>' +
-    '<div class="row" style="border-top:none;padding:4px 0 10px"><div class="row-main"><div class="row-t">参与随机抽取</div><div class="row-s">关掉就只在情境里看得到</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.scenesMulti') + '</div><div class="chips" id="sgSc">' + sceneHtml + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.shortNote') + '</div><input class="inp" id="sgX" maxlength="30" placeholder="' + UH('decide.placeholder.suggestionNote') + '" value="' + esc(item.note || '') + '"></div>' +
+    '<div class="row" style="border-top:none;padding:4px 0 10px"><div class="row-main"><div class="row-t">' + UH('decide.label.randomToggle') + '</div><div class="row-s">' + UH('decide.hint.randomToggleScene') + '</div></div>' +
       '<div class="row-a"><button class="sw' + (item.random ? ' on' : '') + '" id="sgR"></button></div></div>' +
-    '<div class="acts">' + (isNew ? '' : '<button class="btn d fx" id="sgDel">删除</button>') +
-      '<button class="btn g" id="sgNo">取消</button><button class="btn p" id="sgOk">保存</button></div>'
+    '<div class="acts">' + (isNew ? '' : '<button class="btn d fx" id="sgDel">' + UH('decide.action.delete') + '</button>') +
+      '<button class="btn g" id="sgNo">' + UH('common.action.cancel') + '</button><button class="btn p" id="sgOk">' + UH('decide.action.save') + '</button></div>'
   );
   var times = (item.times || []).slice();
   var scenes = (item.scenes || []).slice();
@@ -881,7 +895,7 @@ function openSuggEdit(sg){
   body.querySelector('#sgNo').addEventListener('click', closeSheet);
   if(!isNew){
     body.querySelector('#sgDel').addEventListener('click', function(){
-      confirmBox('删掉这条建议？', '它不会再出现在情境和随机里。', function(){
+      confirmBox(U('decide.confirm.deleteSuggestionTitle'), U('decide.confirm.deleteSuggestionBody'), function(){
         S.suggestions = S.suggestions.filter(function(x){ return x.id !== item.id; });
         save(function(){ toastCfg('suggestionDeleted'); }); closeSheet(); renderLib();
       });
@@ -918,9 +932,14 @@ function foodSlotNow(){
   if(h >= 17 && h < 21) return 'dinner';
   return 'night';
 }
+/* 饭点时段描述：静态分支取 key（动态 key 规范禁止） */
 function foodSlotDesc(k){
-  var m = { breakfast:'5-10 点', lunch:'10-14 点', tea:'14-17 点', dinner:'17-21 点', night:'21 点以后' };
-  return m[k] || '';
+  if(k === 'breakfast') return U('decide.slot.breakfast');
+  if(k === 'lunch') return U('decide.slot.lunch');
+  if(k === 'tea') return U('decide.slot.tea');
+  if(k === 'dinner') return U('decide.slot.dinner');
+  if(k === 'night') return U('decide.slot.night');
+  return '';
 }
 function foodList(){
   var list = (S.settings && S.settings.foodItems) || [];
@@ -967,8 +986,8 @@ function renderDecideShell(){
   var eating = on && eatState.tab === 'eat';
   var doPane = $('decPaneDo'), eatPane = $('decPaneEat');
   var title = $('decTitle'), sub = $('decSub');
-  if(title) title.textContent = eating ? '现在吃什么' : '现在做什么';
-  if(sub) sub.textContent = eating ? '到饭点还没主意，让它替你挑一道。' : '想不清楚的时候，让它替你挑一件。';
+  if(title) title.textContent = eating ? U('decide.page.titleEat') : U('decide.page.title');
+  if(sub) sub.textContent = eating ? U('decide.page.subtitleEat') : U('decide.page.subtitle');
   if(doPane) doPane.style.display = eating ? 'none' : '';
   if(eatPane) eatPane.style.display = eating ? '' : 'none';
   if(eating) renderEat();
@@ -996,7 +1015,7 @@ function renderEatSlots(){
   FOOD_SLOTS.forEach(function(k){
     var b = el('button','scene-card' + (eatState.slot === k ? ' on' : ''));
     b.innerHTML = '<div class="n">' + esc(foodSlotName(k)) +
-      (k === now ? '<span class="eat-now">现在</span>' : '') +
+      (k === now ? '<span class="eat-now">' + UH('decide.eat.labelNow') + '</span>' : '') +
       '</div><div class="d">' + esc(foodSlotDesc(k)) + '</div>';
     b.addEventListener('click', function(){
       if(eatState.slot === k) return;
@@ -1029,7 +1048,7 @@ function renderEatResult(){
   var c = eatState.pick;
   if(!c) return;
   var card = el('div','res');
-  card.appendChild(el('div','res-k', c.relaxed ? '今天都吃过了，再抽一道' : '抽到'));
+  card.appendChild(el('div','res-k', c.relaxed ? U('decide.eat.relaxed') : U('decide.eat.picked')));
   card.appendChild(el('div','res-t', c.item.name));
   if(c.item.note) card.appendChild(el('div','res-d', c.item.note));
   var meta = el('div','res-meta');
@@ -1079,7 +1098,7 @@ function logEat(item, btnEl){
     btnEl.textContent = dup ? '已记过' : '已记下';
     btnEl.disabled = true;
     setTimeout(function(){
-      if(btnEl.isConnected){ btnEl.textContent = '就吃这个'; btnEl.disabled = false; }
+      if(btnEl.isConnected){ btnEl.textContent = U('decide.eat.chooseThis'); btnEl.disabled = false; }
     }, 1400);
   }
 }
@@ -1108,7 +1127,7 @@ function renderEatLib(){
     return eatState.cat === '全部' || (it.cat || '其它') === eatState.cat;
   });
   if(!list.length){
-    box.appendChild(el('div','empty', foodList().length ? '这个分类下还没有菜。' : '菜单还是空的，点「+ 新建」加一道。'));
+    box.appendChild(el('div','empty', foodList().length ? U('decide.empty.foodCat') : U('decide.empty.foodMenu')));
     return;
   }
   var shown = eatState.open ? list : list.slice(0, 8);
@@ -1137,7 +1156,7 @@ function renderEatLib(){
     box.appendChild(item);
   });
   if(list.length > 8){
-    var more = el('button','tl-load', eatState.open ? '收起' : ('展开全部 ' + list.length + ' 道'));
+    var more = el('button','tl-load', eatState.open ? U('decide.action.collapse') : U('decide.action.expandAllDish', { n: list.length }));
     more.style.margin = '10px 0 4px';
     more.addEventListener('click', function(){ eatState.open = !eatState.open; renderEatLib(); });
     box.appendChild(more);
@@ -1152,20 +1171,20 @@ function openFoodEdit(it){
   });
   var slotHtml = FOOD_SLOTS.map(function(k){
     return '<button class="chip' + ((item.slots || []).indexOf(k) >= 0 ? ' on' : '') + '" data-k="' + k + '">' + foodSlotName(k) + '</button>';
-  }).join('') + '<button class="chip' + ((item.slots || []).indexOf('any') >= 0 ? ' on' : '') + '" data-k="any">随时</button>';
+  }).join('') + '<button class="chip' + ((item.slots || []).indexOf('any') >= 0 ? ' on' : '') + '" data-k="any">' + UH('decide.times.any') + '</button>';
 
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">' + (isNew ? '加一道菜' : '改这道菜') + '</div>' +
-    '<div class="shd-s">勾上适合的饭点，抽的时候只会从对得上的里出。</div></div>' +
-    '<div class="field"><div class="field-l">吃什么</div><input class="inp" id="fdN" maxlength="20" placeholder="比如 牛肉面" value="' + esc(item.name) + '"></div>' +
-    '<div class="field"><div class="field-l">分类</div><input class="inp" id="fdC" maxlength="6" list="fdCatList" value="' + esc(item.cat || '其它') + '">' +
+    '<div class="shd"><div class="shd-t">' + (isNew ? UH('decide.sheet.newFood') : UH('decide.sheet.editFood')) + '</div>' +
+    '<div class="shd-s">' + UH('decide.hint.foodSlots') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.foodName') + '</div><input class="inp" id="fdN" maxlength="20" placeholder="' + UH('decide.placeholder.foodName') + '" value="' + esc(item.name) + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.category') + '</div><input class="inp" id="fdC" maxlength="6" list="fdCatList" value="' + esc(item.cat || '其它') + '">' +
       '<datalist id="fdCatList">' + cats.map(function(c){ return '<option value="' + esc(c) + '">'; }).join('') + '</datalist></div>' +
-    '<div class="field"><div class="field-l">适合饭点（可多选）</div><div class="chips" id="fdS">' + slotHtml + '</div></div>' +
-    '<div class="field"><div class="field-l">一句话备注</div><input class="inp" id="fdX" maxlength="30" placeholder="哪家、口味、要注意的" value="' + esc(item.note || '') + '"></div>' +
-    '<div class="row" style="border-top:none;padding:4px 0 10px"><div class="row-main"><div class="row-t">参与随机抽取</div><div class="row-s">关掉就只在菜单里看得到</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.slotsMulti') + '</div><div class="chips" id="fdS">' + slotHtml + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('decide.field.shortNote') + '</div><input class="inp" id="fdX" maxlength="30" placeholder="' + UH('decide.placeholder.foodNote') + '" value="' + esc(item.note || '') + '"></div>' +
+    '<div class="row" style="border-top:none;padding:4px 0 10px"><div class="row-main"><div class="row-t">' + UH('decide.label.randomToggle') + '</div><div class="row-s">' + UH('decide.hint.randomToggleFood') + '</div></div>' +
       '<div class="row-a"><button class="sw' + (item.enabled === false ? '' : ' on') + '" id="fdR"></button></div></div>' +
-    '<div class="acts">' + (isNew ? '' : '<button class="btn d fx" id="fdDel">删除</button>') +
-      '<button class="btn g" id="fdNo">取消</button><button class="btn p" id="fdOk">保存</button></div>'
+    '<div class="acts">' + (isNew ? '' : '<button class="btn d fx" id="fdDel">' + UH('decide.action.delete') + '</button>') +
+      '<button class="btn g" id="fdNo">' + UH('common.action.cancel') + '</button><button class="btn p" id="fdOk">' + UH('decide.action.save') + '</button></div>'
   );
 
   var slots = (item.slots || ['any']).slice();
@@ -1187,7 +1206,7 @@ function openFoodEdit(it){
   body.querySelector('#fdNo').addEventListener('click', closeSheet);
   if(!isNew){
     body.querySelector('#fdDel').addEventListener('click', function(){
-      confirmBox('删掉「' + item.name + '」？', '它不会再出现在抽取里，吃过的记录还留着。', function(){
+      confirmBox(U('decide.confirm.deleteFoodTitle', { name: item.name }), U('decide.confirm.deleteFoodBody'), function(){
         S.settings.foodItems = foodList().filter(function(x){ return x.id !== item.id; });
         if(eatState.pick && eatState.pick.item.id === item.id) eatState.pick = null;
         save(function(){ toastCfg('foodItemDeleted'); }); closeSheet(); renderEat();

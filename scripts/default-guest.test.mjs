@@ -13,13 +13,13 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const APP = path.join(ROOT, 'public', 'app');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
 const SRC = {
-  identity: read('identity.js'),
-  startup: read('startup.js'),
-  db: read('db.js'),
-  guest: read('guest.js'),
-  boot: read('boot.js'),
-  cloud: read('cloud-backup.js'),
-  migrate: read('migrate.js'),
+  identity: read('data/identity.js'),
+  startup: read('data/startup.js'),
+  db: read('data/db.js'),
+  guest: read('core/guest.js'),
+  boot: read('startup/boot.js'),
+  cloud: read('core/cloud-backup.js'),
+  migrate: read('data/migrate.js'),
   html: read('index.html')
 };
 
@@ -299,6 +299,6 @@ test('cloud-backup 的游客门禁覆盖全部入口，默认游客不会启动�
 
 test('入口顺序：startup.js 在 identity.js 之后、db.js 之前', () => {
   const ids = [...SRC.html.matchAll(/<script[^>]*src="([^"]+)"/g)].map((m) => m[1]);
-  const a = ids.indexOf('identity.js'), b = ids.indexOf('startup.js'), c = ids.indexOf('db.js');
+  const a = ids.indexOf('data/identity.js'), b = ids.indexOf('data/startup.js'), c = ids.indexOf('data/db.js');
   assert.ok(a >= 0 && b > a && c > b, `实际顺序 ${a}/${b}/${c}`);
 });

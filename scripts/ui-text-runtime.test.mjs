@@ -180,6 +180,521 @@ test('U 不走转义：配置值原样返回（供 textContent 使用）', () =>
   assert.equal(app.win.U('t.msg'), 'A&B<b>');
 });
 
+/* ---------------- 第二批（今日页）新增文案 ---------------- */
+
+test('第二批：今日页插值文案按真实配置渲染', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('today.label.overdueDays', { n: 3 }), '逾期 3 天');
+  assert.equal(U('today.label.dueDate', { m: 12, d: 5 }), '12 月 5 日到期');
+  assert.equal(U('today.log.countSub', { unit: '杯' }), '一次算 1 杯，数字改大就是这次记好几个。');
+  assert.equal(U('today.field.countLabel', { unit: '杯' }), '几杯');
+  assert.equal(U('today.label.scheduleLeft', { h: 1, m: 5 }), '还有 1 小时 5 分');
+  assert.equal(U('today.label.routineResetSuffix', { h: 4 }), '，4 点清零');
+});
+
+test('第二批：星期简称与全称各自独立，互不影响', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('common.weekday.mon'), '一');
+  assert.equal(U('common.weekdayFull.mon'), '周一');
+  assert.equal(U('common.weekday.sun'), '日');
+  assert.equal(U('common.weekdayFull.sun'), '周日');
+});
+
+test('第二批：UH 把插值参数一起转义（自定义标题注入不生效）', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const UH = app.win.UH;
+  assert.equal(UH('today.confirm.deleteTaskTitle', { name: '<b>x</b>' }), '删掉「&lt;b&gt;x&lt;/b&gt;」？');
+  assert.equal(UH('today.label.planAt', { date: '2026-12-05', when: '还有 3 天' }), '定在 2026-12-05 · 还有 3 天');
+});
+
+test('第二批：同名不同义的文案不共用 key（任务延期 ≠ 计划推到明天）', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('today.menu.postpone'), '延期到明天');
+  assert.equal(U('today.menu.postponePlan'), '推到明天');
+});
+
+/* ---------------- 第二批（决策页）新增文案 ---------------- */
+
+test('第二批：决策页插值文案按真实配置渲染', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('decide.scene.note', { scene: '刚下课' }), '你选了「刚下课」。下面这些绑在这个情境上，可以在建议库里改。');
+  assert.equal(U('decide.result.approx', { time: '25 分钟' }), '大约 25 分钟');
+  assert.equal(U('decide.label.scenes', { list: '宿舍、教室' }), '情境：宿舍、教室');
+  assert.equal(U('decide.empty.libSearch', { q: '跑' }), '没找到「跑」相关的建议。');
+  assert.equal(U('decide.action.expandAll', { n: 12 }), '展开全部 12 条');
+  assert.equal(U('decide.action.expandAllDish', { n: 9 }), '展开全部 9 道');
+});
+
+/* ---------------- 第二批（记录页）新增文案 ---------------- */
+
+test('第二批：记录页插值文案按真实配置渲染', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('records.sum.done', { n: 3 }), '完成 3 件');
+  assert.equal(U('records.fmt.twoWeekSum', { n: 2, t: 5, unit: '分钟' }), '近两周 2 次 · 合计 5 分钟');
+  assert.equal(U('records.fmt.sheetTitle', { m: 11, d: 29, wd: '周日' }), '11 月 29 日 · 周日');
+  assert.equal(U('records.action.loadMoreN', { n: 4 }), '加载更早的记录（还有 4 天）');
+  assert.equal(U('records.fmt.calTitle', { y: 2026, m: 11 }), '2026 年 11 月');
+});
+
+test('第二批：记录页「健身」筛选与「训练」类目同名异义，各自独立', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('records.filter.gym'), '健身');
+  assert.equal(U('records.cat.gym'), '训练');
+  assert.equal(U('records.filter.all'), '全部');
+  assert.equal(U('records.cat.plan'), '计划');
+  assert.notEqual(U('records.filter.gym'), U('records.cat.gym'));
+});
+
+test('第二批：记录页 UH 转义星期与单位等插值变量', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const UH = app.win.UH;
+  assert.equal(UH('records.fmt.sheetTitle', { m: 1, d: 2, wd: '<b>x</b>' }), '1 月 2 日 · &lt;b&gt;x&lt;/b&gt;');
+  assert.equal(UH('records.fmt.twoWeekSum', { n: 1, t: 2, unit: '<i>' }), '近两周 1 次 · 合计 2 &lt;i&gt;');
+});
+
+test('第二批：决策页长句与短词各自独立，不复用同义 key', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('decide.pomo.done'), '完成');
+  assert.equal(U('decide.scene.doneBtn'), '完成');
+  assert.equal(U('decide.field.what'), '做什么');
+  assert.equal(U('decide.tab.do'), '做什么');
+  assert.equal(U('decide.hint.randomToggleScene'), '关掉就只在情境里看得到');
+  assert.equal(U('decide.hint.randomToggleFood'), '关掉就只在菜单里看得到');
+});
+
+test('第二批：决策页 UH 转义自定义菜名', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const UH = app.win.UH;
+  assert.equal(UH('decide.confirm.deleteFoodTitle', { name: '<img>' }), '删掉「&lt;img&gt;」？');
+});
+
+/* ---------------- 第四批（饮食页）新增文案 ---------------- */
+
+test('第四批：饮食页时长与统计插值按真实配置渲染', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('diet.dur.min', { n: 7 }), '7分钟');
+  assert.equal(U('diet.dur.hourMin', { h: 2, m: '05' }), '2小时05分');
+  assert.equal(U('diet.chip.meals', { n: 3 }), '3餐');
+  assert.equal(U('diet.sum.line', { a: '08:30', b: '19:00', c: '10小时30分' }),
+    '第一顿 08:30 · 最后一顿 19:00 · 进食窗口 10小时30分');
+});
+
+test('第四批：餐次默认值是数据不是文案，显示与数据分离', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  /* 默认餐次数组（早餐/午餐/晚餐/加餐）是存进 mealSlots 的数据值，故意不注册成文案 key；
+     弹层说明句里提到同样四个词，则是固定 UI 文案，有独立 key。 */
+  assert.equal(app.win.OLText.has('早餐'), false);
+  assert.equal(U('diet.slots.hint'), '早餐、午餐、晚餐、加餐都能改');
+  assert.equal(U('diet.slot.unassigned'), '未分餐次');
+});
+
+test('第四批：饮食页 UH 转义间隔列表等插值变量', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const UH = app.win.UH;
+  assert.equal(UH('diet.sum.gaps', { list: '2小时<i>' }), '间隔 2小时&lt;i&gt;');
+  assert.equal(UH('diet.warn.invalidCount', { n: 2 }), '2 条记录时间无效，未计入时间统计');
+});
+
+/* ---------------- 第五批（设置页）新增文案 ---------------- */
+
+test('第五批：设置页插值文案按真实配置渲染', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U('settings.daycut.value', { h: 3 }), '凌晨 3:00');
+  assert.equal(U('settings.modal.rangeSub', { a: 0, b: 6 }), '0 到 6 之间');
+  assert.equal(U('settings.focus.confirmSwitchBody', { what: U('settings.focus.wordOption') }), '会清掉已填的选项。');
+  assert.equal(U('settings.focus.confirmDeleteBody', { name: '喝水' }), '删除「喝水」？此操作不可撤销。');
+  assert.equal(U('settings.confirm.deleteSceneTitle', { name: '等项目' }), '删除「等项目」？');
+});
+
+test('第五批：身份与云备份冻结区未被误迁移', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  /* 冻结区文案没有对应的新 key——登录弹层、云备份状态标签、游客重置确认都保持原样 */
+  assert.equal(app.win.OLText.has('settings.login.title'), false);
+  assert.equal(app.win.OLText.has('settings.cloud.status.uploading'), false);
+  assert.equal(app.win.OLText.has('settings.guest.resetConfirm'), false);
+  /* 冻结区已有的 auth/space/cloud key 仍在（早前身份批次注册，未被破坏） */
+  assert.equal(app.win.OLText.has('settings.auth.error.badEmail'), true);
+  assert.equal(app.win.OLText.has('settings.cloud.guest.title'), true);
+  /* 数据值不注册：单位「分钟」「自定义」是存进 goal.unit 并参与比较的值 */
+  assert.equal(app.win.OLText.has('分钟'), false);
+  assert.equal(app.win.OLText.has('自定义'), false);
+});
+
+test('第五批：common 复用正确且同名异义不混淆', () => {
+  const app = createApp();
+  app.load('config/index.js');
+  app.loadGroups();
+  const U = app.win.U;
+  /* 复用 common 的取消/加上 */
+  assert.equal(U('common.action.cancel'), '取消');
+  assert.equal(U('common.action.add'), '加上');
+  /* 「名字」标签在标记编辑与重点编辑共用同一 key；「名称」（情况编辑）是另一个词 */
+  assert.equal(U('settings.label.name'), '名字');
+  assert.equal(U('settings.scene.nameLabel'), '名称');
+  /* 每模块的保存/删除各自命名，互不共用 */
+  assert.equal(U('settings.action.save'), '保存');
+  assert.equal(U('diet.action.save'), '保存');
+});
+
+/* ---------------- B2-f 第一小批（core.js 工具区）新增文案 ---------------- */
+
+test("B2-f 工具区：时长与计数文案按真实配置渲染", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.fmt.min"), " 分钟");
+  assert.equal(U("core.fmt.minPart"), " 分 ");
+  assert.equal(U("core.fmt.sec"), " 秒");
+  assert.equal(U("core.fmt.times"), " 次");
+});
+
+test("B2-f 工具区：目标行插值（数字与单位都来自数据，保持拼接语义）", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.focus.goal", { n: "3", u: "杯" }), "目标 3 杯");
+  assert.equal(U("core.focus.goal", { n: "1.5", u: "小时" }), "目标 1.5 小时");
+  /* 单位「小时」本身是比较值，不是 key：作为参数传入才合法 */
+  assert.equal(app.win.OLText.has("小时"), false);
+});
+
+test("B2-f 工具区：头部问候五档齐全，与首页问候 key 各自独立", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.greet.morning"), "早上好");
+  assert.equal(U("core.greet.noon"), "中午好");
+  assert.equal(U("core.greet.afternoon"), "下午好");
+  assert.equal(U("core.greet.evening"), "晚上好");
+  assert.equal(U("core.greet.lateNight"), "还没睡");
+  /* 首页问候 today.greeting.morning 是另一处宿主，两 key 并存互不影响 */
+  assert.equal(U("today.greeting.morning"), "早上好");
+});
+
+test("B2-f 工具区：头部日期行与月历标题按真实插值渲染", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.header.date", { m: 11, d: 29, w: "周日" }), "11月29日 · 周日");
+  assert.equal(U("core.picker.monthTitle", { y: 2026, m: 1 }), "2026 年 1 月");
+});
+
+test("B2-f 工具区：星期复用 common key；落库兜底值未注册", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("common.weekdayFull.sun"), "周日");
+  assert.equal(U("common.weekdayFull.sat"), "周六");
+  assert.equal(U("common.weekday.mon"), "一");
+  assert.equal(U("common.weekday.sat"), "六");
+  /* 审计 D 类：写入存档的兜底值不注册为文案 */
+  assert.equal(app.win.OLText.has("未命名情况"), false);
+  assert.equal(app.win.OLText.has("从旧版迁移，时长未记"), false);
+  assert.equal(app.win.OLText.has("旧建议"), false);
+});
+
+test("B2-f 工具区：UH 与 U 输出一致，插值参数一并转义", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const UH = app.win.UH;
+  assert.equal(UH("common.weekday.mon"), "一");
+  assert.equal(
+    UH("core.header.date", { m: 1, d: 2, w: "<i>x</i>" }),
+    "1月2日 · &lt;i&gt;x&lt;/i&gt;"
+  );
+});
+
+/* ---------------- B2-f-2（core.js 记录弹层 + 通用弹窗）新增文案 ---------------- */
+
+test("B2-f-2：记录弹层兜底文案按真实配置渲染", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  const UH = app.win.UH;
+  assert.equal(U("core.logsheet.date"), "日期");
+  assert.equal(U("core.logsheet.time"), "时间");
+  assert.equal(U("core.logsheet.quickLabel"), "快捷时长");
+  assert.equal(U("core.logsheet.oneHour"), "1 小时");
+  assert.equal(U("core.logsheet.minutesLabel"), "时长（分钟）");
+  assert.equal(U("core.logsheet.tagLabel"), "标签");
+  assert.equal(U("core.logsheet.note"), "备注");
+  assert.equal(U("core.logsheet.notePh"), "可留空");
+  /* 裸拼进 HTML 的固定词走 UH：输出与原文字一致（不含特殊字符时 UH(U(x))===x） */
+  assert.equal(UH("core.logsheet.date"), "日期");
+  assert.equal(UH("core.logsheet.oneHour"), "1 小时");
+});
+
+test("B2-f-2：保存/删除提升到 common，且各页面原有 key 不受影响", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("common.action.save"), "保存");
+  assert.equal(U("common.action.delete"), "删除");
+  /* 各页面带作用域的保存/删除 key 原样保留，未合并、未改义 */
+  assert.equal(U("records.action.save"), "保存");
+  assert.equal(U("settings.action.save"), "保存");
+  assert.equal(U("settings.action.delete"), "删除");
+  assert.equal(U("common.action.cancel"), "取消");
+  assert.equal(U("common.action.confirm"), "确定");
+});
+
+test("B2-f-2：lsTxt 惰性缓存查得全部弹层兜底文案且幂等", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  /* core.js 顶层绑定 window scroll/resize（rv），桩里补最小事件面 */
+  app.win.addEventListener = () => {};
+  app.load("core/core.js");
+  const t1 = app.win.lsTxt();
+  const t2 = app.win.lsTxt();
+  assert.equal(t1, t2, "二次调用应返回同一缓存对象");
+  assert.equal(t1.quickLabel, "快捷时长");
+  assert.equal(t1.minutesLabel, "时长（分钟）");
+  assert.equal(t1.tagLabel, "标签");
+  assert.equal(t1.note, "备注");
+  assert.equal(t1.notePh, "可留空");
+  assert.equal(t1.ok, "保存");
+});
+
+test("B2-f-2：core.js 无 config 独立加载契约不被破坏", () => {
+  const app = createApp();
+  app.win.addEventListener = () => {};
+  assert.doesNotThrow(() => app.load("core/core.js"), "只加载 core.js（不加载 config）不得抛错");
+  assert.equal(typeof app.win.openLogSheet, "function");
+  assert.equal(typeof app.win.lsTxt, "function");
+  assert.equal(typeof app.win.weekdayCN, "function");
+});
+
+test("B2-f-2：身份与云备份冻结区依然零迁移", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  assert.equal(app.win.OLText.has("settings.login.title"), false);
+  assert.equal(app.win.OLText.has("settings.cloud.status.uploading"), false);
+  assert.equal(app.win.OLText.has("settings.guest.resetConfirm"), false);
+});
+
+test("B2-f-3：导入面板统计行插值与原拼接逐字符一致", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.import.statAdd", { n: 3 }), "新增 3 条");
+  assert.equal(U("core.import.statConflict", { n: 2 }), "冲突 2 条");
+  assert.equal(U("core.import.statSame", { n: 0 }), "相同跳过 0 条");
+  assert.equal(U("core.import.statKeepLocal", { n: 5 }), "保留本机 5 条");
+  assert.equal(U("core.import.pluginUpdates", { n: 1 }), "插件开关更新 1 个");
+  assert.equal(U("core.import.pluginAdds", { n: 2 }), "补上缺失插件 2 个");
+});
+
+test("B2-f-3：fileLabel 前缀与导出日期插值（文件名/日期是数据不是 key）", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.import.fromPrefix", { name: "my.cfg" }), "来自 my.cfg");
+  assert.equal(U("core.import.fromPrefix", { name: U("core.import.noFileName") }), "来自 配置文件");
+  assert.equal(U("core.import.exportedAt", { d: "2026-01-01" }), " · 导出于 2026-01-01");
+  assert.equal(app.win.OLText.has("2026-01-01"), false);
+});
+
+test("B2-f-3：onoff 状态值与逐项行前缀（开/关是展示值不是业务枚举）", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.import.on"), "开");
+  assert.equal(U("core.import.off"), "关");
+  assert.equal(U("core.import.pluginUpdateItem") + "专注", "插件开关更新：专注");
+  assert.equal(U("core.import.localLabel") + "开" + U("core.import.afterImport") + "关", "本机：开 → 导入后：关");
+  assert.equal(U("core.import.pluginAddSub") + "开", "本机没有这个插件 → 导入后状态：开");
+});
+
+test("B2-f-3：弹层骨架复用 key 与确认按钮三态", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  /* 弹层标题复用 settings 页同名同义 key；取消复用 common；确认导入为本批新 key */
+  assert.equal(U("settings.data.importConfig.title"), "导入配置文件");
+  assert.equal(U("common.action.cancel"), "取消");
+  assert.equal(U("core.import.confirmBtn"), "确认导入");
+  assert.equal(U("core.import.okDisabled"), "没有要导入的变更");
+  assert.equal(U("core.import.okDisabledKeep"), "没有要导入的变更（冲突均保留本机）");
+  /* 提示条与冲突区固定词（UH 输出与 U 一致，转义边界由调用方负责） */
+  assert.equal(U("core.import.noEffectHint"), "所有冲突都保留本机，且没有其他变化——确认不会改任何数据。");
+  assert.equal(U("core.import.conflictSection"), "冲突（逐条选择）");
+  assert.equal(U("core.import.keepLocal"), "保留本机");
+  assert.equal(U("core.import.useIncoming"), "用导入版");
+  assert.equal(U("core.import.conflictFoot"), "每一条冲突都必须选过才提交；默认保留本机。");
+  assert.equal(U("core.import.nothingToDoHint"), "导入文件和本机配置一致，没有什么要导入的。直接关闭就行。");
+});
+
+test("B2-f-3：UH 转义导入面板动态参数；统计说明固定文案齐全", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const UH = app.win.UH;
+  assert.equal(
+    UH("core.import.fromPrefix", { name: "<b>x</b>" }),
+    "来自 &lt;b&gt;x&lt;/b&gt;"
+  );
+  assert.equal(UH("core.import.localLabel"), "本机：");
+  assert.equal(UH("core.import.incomingLabel"), "导入：");
+  const U = app.win.U;
+  assert.equal(U("core.import.statAddSub"), "导入文件里有、本机没有的定义与重点/菜单项，追加到末尾");
+  assert.equal(U("core.import.statConflictSub"), "两边都有但内容不同，逐条选择：用导入版还是保留本机");
+  assert.equal(U("core.import.statSameSub"), "两边完全一样，不用动");
+  assert.equal(U("core.import.statKeepLocalSub"), "本机有、导入文件里没有，不会被删");
+  assert.equal(U("core.import.noSettingsChange"), "设置与插件：无变更");
+  assert.equal(U("core.import.noSettingsChangeSub"), "文件没提供的设置保持本机原样");
+  assert.equal(U("core.import.mealSlotsReplaced"), "餐次清单按导入文件整体替换");
+  assert.equal(U("core.import.settingsChanged"), "设置变更：");
+  assert.equal(U("core.import.pluginAddItem"), "补上缺失插件：");
+});
+
+test("B2-f-4：恢复弹窗 six key 与插值（\\n 保留在尾段）", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.restore.title"), "确认恢复");
+  assert.equal(U("core.restore.msgPrefix", { n: 42 }), "这份备份有 42");
+  assert.equal(U("core.restore.msgMid"), " 条数据，导出于 ");
+  assert.equal(U("core.restore.unknownDate"), "未知日期");
+  assert.equal(
+    U("core.restore.msgPrefix", { n: 0 }) + U("core.restore.msgMid") + U("core.restore.unknownDate") + U("core.restore.msgTail"),
+    "这份备份有 0 条数据，导出于 未知日期。\n恢复会覆盖这台设备上的现有数据；当前数据会先自动存一份到本地，误操作还有退路。"
+  );
+  assert.equal(U("core.restore.okBtn"), "恢复");
+});
+
+test("B2-f-5：heatCats 两张概览分类经文案中心渲染（records 页与 PDF 双宿主一致）", () => {
+  const app = createApp();
+  app.win.addEventListener = () => {};
+  app.load("config/index.js");
+  app.loadGroups();
+  app.load("core/core.js");
+  const cats = app.win.heatCats();
+  const last2 = cats.slice(-2);
+  assert.deepEqual(
+    last2.map((c) => c.name),
+    ["完成", "记录"]
+  );
+  assert.deepEqual(
+    last2.map((c) => c.unit),
+    ["件", "条"]
+  );
+});
+
+test("B2-f-5：PDF 统计六格与复用 key（fmt.times/legend/pen.unnamed/noDuration）", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.pdf.statMark") + 3 + U("core.pdf.unitDays"), "标记3 天");
+  assert.equal(U("core.pdf.statDone") + 7 + U("core.fmt.times"), "勾完7 次");
+  assert.equal(U("core.pdf.statTrain") + 30 + U("core.pdf.unitMinutes"), "训练30 分");
+  assert.equal(U("core.pdf.statNote") + 2 + U("core.pdf.unitNotes"), "手账2 篇");
+  assert.equal(U("core.pdf.statPlan") + 1 + U("core.pdf.unitPlans"), "计划1 件");
+  /* 复用 key：图例少/多、笔名兜底、未记时长、统计「次」与分钟「 分钟」 */
+  assert.equal(U("records.legend.less"), "少");
+  assert.equal(U("records.legend.more"), "多");
+  assert.equal(U("records.pen.unnamed"), "未命名");
+  assert.equal(U("records.label.noDuration"), "未记时长");
+  assert.equal(U("core.fmt.times"), " 次");
+  assert.equal(30 + U("core.fmt.min"), "30 分钟");
+});
+
+test("B2-f-5：PDF 报告骨架与导出面板 key 齐全", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const U = app.win.U;
+  assert.equal(U("core.pdf.dateMD", { m: 11, d: 29 }), "11 月 29 日");
+  assert.equal(U("core.pdf.subRecDays", { n: 5 }), " · 有记录 5 天 · 导出于 ");
+  assert.equal(U("core.pdf.reportTitle"), "地球online · 生活记录");
+  assert.equal(U("core.pdf.sectionCalendar"), "潮汐月历");
+  assert.equal(U("core.pdf.sectionHeatmap"), "热力图");
+  assert.equal(U("core.pdf.sectionDays"), "每天记了什么");
+  assert.equal(U("core.pdf.emptyText"), "这段时间没有记录，空白也算一种记录。");
+  assert.equal(U("core.pdf.foot"), "地球online · 数据只在你这台设备上 · 全部内容本地生成");
+  /* 弹层标题复用 settings 页同名同义 key；月历标题复用 B2-f-1 的 monthTitle */
+  assert.equal(U("settings.data.exportPdf.title"), "导出 PDF 记录");
+  assert.equal(U("core.picker.monthTitle", { y: 2026, m: 11 }), "2026 年 11 月");
+  assert.equal(U("core.pdf.fromLabel"), "从");
+  assert.equal(U("core.pdf.toLabel"), "到");
+  assert.equal(U("core.pdf.includeLabel"), "里面放什么");
+  assert.equal(U("core.pdf.optCalendar"), "潮汐月历");
+  assert.equal(U("core.pdf.optDays"), "每天的时间轴记录");
+  assert.equal(U("core.pdf.optStats"), "统计小结");
+  assert.equal(U("common.action.cancel"), "取消");
+  assert.equal(U("core.pdf.makeBtn"), "生成预览");
+});
+
+test("B2-f-4/5：D 类数据值守卫——CSV、单位比较值、落库兜底仍未注册", () => {
+  const app = createApp();
+  app.load("config/index.js");
+  app.loadGroups();
+  const has = app.win.OLText.has;
+  /* CSV 表头与文件名前缀（文件兼容） */
+  assert.equal(has("earthonline-表格-"), false);
+  /* presets 单位比较值 */
+  assert.equal(has("小时"), false);
+  /* 落库兜底值 */
+  assert.equal(has("未命名情况"), false);
+  assert.equal(has("从旧版迁移，时长未记"), false);
+  assert.equal(has("旧建议"), false);
+});
+
 /* ---------------- register ---------------- */
 
 test('register 重复注册同一 key：先注册的生效', () => {
@@ -415,8 +930,8 @@ const BASE_FIXTURE = {
     '<script src="config/index.js"></script>',
     '<script src="config/one.js"></script>',
     '<script src="config/apply.js"></script>',
-    '<script src="core.js"></script>',
-    '<script src="boot.js"></script>',
+    '<script src="core/core.js"></script>',
+    '<script src="startup/boot.js"></script>',
     '<script src="app.js"></script>',
     '</body></html>'
   ].join('\n'),
@@ -426,8 +941,8 @@ const BASE_FIXTURE = {
     '})(window);',
   'public/app/config/one.js': 'window.OLText.register(\'one\', { \'one.a\': \'甲\', \'one.b\': \'乙\' });',
   'public/app/config/apply.js': '/* 夹具：空 apply，用于满足顺序断言 */',
-  'public/app/core.js': '',
-  'public/app/boot.js': '',
+  'public/app/core/core.js': '',
+  'public/app/startup/boot.js': '',
   'public/app/app.js': ''
 };
 
@@ -535,18 +1050,18 @@ test('解析：配置用双引号定义也能被识别（不再是漏检）', ()
 
 test('门禁：boot.js 早于 apply.js 必须失败', () => {
   const html = BASE_FIXTURE['public/app/index.html']
-    .replace('<script src="config/apply.js"></script>\n<script src="core.js"></script>\n<script src="boot.js"></script>',
-      '<script src="boot.js"></script>\n<script src="config/apply.js"></script>\n<script src="core.js"></script>');
+    .replace('<script src="config/apply.js"></script>\n<script src="core/core.js"></script>\n<script src="startup/boot.js"></script>',
+      '<script src="startup/boot.js"></script>\n<script src="config/apply.js"></script>\n<script src="core/core.js"></script>');
   const r = runChecker(withApp('', { 'public/app/index.html': html }));
   assert.equal(r.code, 1, r.out);
-  assert.match(r.out, /boot\.js 早于 config\/apply\.js/);
+  assert.match(r.out, /startup\/boot\.js 早于 config\/apply\.js/);
 });
 
 test('门禁：配置脚本排在 apply.js 之后必须失败', () => {
   const html = BASE_FIXTURE['public/app/index.html']
     .replace('<script src="config/one.js"></script>', '')
-    .replace('<script src="core.js"></script>',
-      '<script src="core.js"></script>\n<script src="config/one.js"></script>');
+    .replace('<script src="core/core.js"></script>',
+      '<script src="core/core.js"></script>\n<script src="config/one.js"></script>');
   const r = runChecker(withApp('', { 'public/app/index.html': html }));
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /config\/one\.js 排在 config\/apply\.js 之后/);

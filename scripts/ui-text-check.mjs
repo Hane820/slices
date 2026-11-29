@@ -278,7 +278,19 @@ const htmlEls = [];
 /* ============================================================================
  * 5. 引用：JS（token 解析，支持 ' " ` 三种写法）
  * ========================================================================== */
-const appFiles = fs.readdirSync(APP_DIR).filter((f) => f.endsWith('.js'));
+/* 递归收集 app 下所有业务 JS（排除 config/：只注册不引用；vendor/：第三方库）。
+   目录重构前 app 顶层平铺，readdirSync 即可；重构后分入 data/core/pages/persistence/startup 子目录。 */
+const appFiles = [];
+(function walkApp(dir) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name !== 'config' && e.name !== 'vendor') walkApp(p);
+    } else if (e.name.endsWith('.js')) {
+      appFiles.push(path.relative(APP_DIR, p).split(path.sep).join('/'));
+    }
+  }
+})(APP_DIR);
 
 /* HTML 表达式里可以被认为是「不会产出未转义文本」的调用白名单 */
 const HTML_CALL_WHITELIST = new Set([
@@ -556,7 +568,7 @@ for (const el of htmlEls) {
         err('加载顺序：' + s + ' 排在 config/apply.js 之后，它的文案不会参与首次替换');
       }
     }
-    for (const must of ['core.js', 'boot.js']) {
+    for (const must of ['core/core.js', 'startup/boot.js']) {
       const idx = scriptSrcs.indexOf(must);
       if (idx < 0) {
         warn('index.html 未找到 ' + must + '，无法断言它晚于 apply.js');

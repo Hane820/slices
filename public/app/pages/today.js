@@ -60,7 +60,15 @@ function taskOnDay(t, date){
   }
   return true;
 }
-var WEEK_CN = ['日','一','二','三','四','五','六'];
+function weekShort(d){
+  if(d === 0) return U('common.weekday.sun');
+  if(d === 1) return U('common.weekday.mon');
+  if(d === 2) return U('common.weekday.tue');
+  if(d === 3) return U('common.weekday.wed');
+  if(d === 4) return U('common.weekday.thu');
+  if(d === 5) return U('common.weekday.fri');
+  return U('common.weekday.sat');
+}
 /* 星期文案用静态 key 取（动态 key 规范不允许） */
 function weekName(d){
   if(d === 0) return U('common.weekday.sun');
@@ -76,7 +84,7 @@ function weekLabel(t){
   if(t.repeat === 'weekly'){
     var wd = (Array.isArray(t.weekdays) ? t.weekdays : []).slice().sort();
     if(!wd.length) return U('today.repeat.weekly');
-    return U('today.repeat.weekPrefix') + wd.map(function(n){ return WEEK_CN[n]; }).join('、');
+    return U('today.repeat.weekPrefix') + wd.map(function(n){ return weekShort(n); }).join('、');
   }
   return '';
 }
@@ -98,10 +106,10 @@ function tasksOfRoutine(t0){
 function dueText(t){
   if(!t.due) return '';
   var d = diffDays(t.due, TODAY());
-  if(d < 0) return '逾期 ' + Math.abs(d) + ' 天';
-  if(d === 0) return '今天到期';
-  if(d === 1) return '明天到期';
-  return (parse(t.due).getMonth()+1) + '月' + parse(t.due).getDate() + '日到期';
+  if(d < 0) return U('today.label.overdueDays', { n: Math.abs(d) });
+  if(d === 0) return U('today.label.dueTodayTag');
+  if(d === 1) return U('today.label.dueTomorrow');
+  return U('today.label.dueDate', { m: parse(t.due).getMonth()+1, d: parse(t.due).getDate() });
 }
 
 function renderTasks(){
@@ -137,9 +145,9 @@ function buildTaskCard(cat, t0){
     return (isDone(a, t0) ? 1 : 0) - (isDone(b, t0) ? 1 : 0);
   });
   if(!shown.length){
-    var hint = cat === 'today' ? U('today.empty.tasks') : '这一组都做完了';
+    var hint = cat === 'today' ? U('today.empty.tasks') : U('today.empty.groupDone');
     if(!list.length && cat !== 'today'){
-      hint = cat === CAT_MUST ? '没有赶时间的事' : (cat === CAT_WANT ? '今天还没想好要做什么' : '还没有每天要做的事');
+      hint = cat === CAT_MUST ? U('today.empty.must') : (cat === CAT_WANT ? U('today.empty.want') : U('today.empty.routineCat'));
     }
     card.appendChild(el('div','empty', hint));
   }
@@ -149,7 +157,7 @@ function buildTaskCard(cat, t0){
   var add = el('div','addline');
   add.dataset.action = 'add-open';
   add.dataset.cat = cat;
-  add.innerHTML = '<b>+</b> 加一条';
+  add.innerHTML = '<b>+</b> ' + UH('today.action.addTaskInline');
   card.appendChild(add);
 
   /* 每天都显示的那一排：重复项单独成段，和普通待办分开 */
@@ -284,7 +292,7 @@ function buildTaskDeck(t0){
   var bmRow = el('div','deck-bm-row');
   var bm = el('button','deck-bookmark');
   bm.dataset.action = 'fold-tasks';
-  bm.setAttribute('aria-label', S.settings.tasksFold ? '展开待办' : '收起待办');
+  bm.setAttribute('aria-label', S.settings.tasksFold ? U('today.action.expandTasks') : U('today.action.foldTasks'));
   bm.textContent = S.settings.tasksFold ? '▾' : '▴';
   bmRow.appendChild(bm);
   main.insertBefore(bmRow, main.firstChild);
@@ -327,7 +335,7 @@ function setDeckFold(toFold){
   var bm = deck.querySelector('.deck-bookmark');
   if(bm){
     bm.textContent = toFold ? '▾' : '▴';
-    bm.setAttribute('aria-label', toFold ? '展开待办' : '收起待办');
+    bm.setAttribute('aria-label', toFold ? U('today.action.expandTasks') : U('today.action.foldTasks'));
   }
 
   if(!deckCanAnimate()) return;
@@ -560,7 +568,7 @@ function bindAppActions(){
 function openTaskActions(t){
   var body = openSheet(
     '<div class="shd"><div class="shd-t">' + esc(t.title) + '</div>' +
-    '<div class="shd-s">' + (isRoutineTask(t) ? weekLabel(t) + '，' + S.settings.resetHour + ' 点清零' : '一次性任务') + '</div></div>' +
+    '<div class="shd-s">' + (isRoutineTask(t) ? weekLabel(t) + UH('today.label.routineResetSuffix', { h: S.settings.resetHour }) : UH('today.label.onceTask')) + '</div></div>' +
     '<div class="card plain" style="padding:0 14px" id="taAct"></div>'
   );
   var box = body.querySelector('#taAct');
@@ -576,20 +584,20 @@ function openTaskActions(t){
     box.appendChild(r);
     return r;
   }
-  row('编辑', '改名字、重复方式、时长、备注', function(){ closeSheet(); setTimeout(function(){ openTaskEdit(t); }, 180); });
+  row(U('today.menu.edit'), U('today.menu.editTaskSub'), function(){ closeSheet(); setTimeout(function(){ openTaskEdit(t); }, 180); });
   if(!isRoutineTask(t)){
-    row('延期到明天', '不改内容，只往后推一天', function(){
+    row(U('today.menu.postpone'), U('today.menu.postponeSub'), function(){
       if(t.due) t.due = addDays(t.due, 1);
       else t.due = addDays(TODAY(), 1);
       save(function(){ toastCfg('taskPostponed'); }); closeSheet(); renderTasks();
     });
   }else if(taskOnDay(t, TODAY())){
-    row('今天跳过', '今天不显示这条，下次照常', function(){
+    row(U('today.menu.skipToday'), U('today.menu.skipTodaySub'), function(){
       t.done[TODAY()] = 2; save(function(){ toastCfg('taskSkippedToday'); }); closeSheet(); renderTasks();
     });
   }
-  row('删除', '删掉之后找不回来', function(){
-    confirmBox('删掉「' + t.title + '」？', '这条会从清单里消失，历史记录保留。', function(){
+  row(U('today.action.delete'), U('today.menu.deleteSub'), function(){
+    confirmBox(U('today.confirm.deleteTaskTitle', { name: t.title }), U('today.confirm.deleteTaskBody'), function(){
       S.tasks = S.tasks.filter(function(x){ return x.id !== t.id; });
       save(function(){ toastCfg('taskDeleted'); }); closeSheet(); renderTasks();
     });
@@ -600,9 +608,9 @@ function openTaskEdit(t){
   var rep = (t.repeat === 'daily' || t.repeat === 'weekly') ? t.repeat : 'once';
   var wds = (Array.isArray(t.weekdays) ? t.weekdays.slice() : []);
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">编辑这条</div></div>' +
-    '<div class="field"><div class="field-l">内容</div><input class="inp" id="teTitle" maxlength="30" value="' + esc(t.title) + '"></div>' +
-    '<div class="field"><div class="field-l">重复</div>' +
+    '<div class="shd"><div class="shd-t">' + UH('today.sheet.editTask') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.content') + '</div><input class="inp" id="teTitle" maxlength="30" value="' + esc(t.title) + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.repeat') + '</div>' +
       '<div class="chips" id="teRep">' +
         '<button class="chip" data-r="once">' + UH('today.repeat.once') + '</button>' +
         '<button class="chip" data-r="daily">' + UH('today.repeat.daily') + '</button>' +
@@ -610,13 +618,13 @@ function openTaskEdit(t){
       '</div>' +
       '<div class="chips" id="teWds"></div>' +
     '</div>' +
-    '<div class="field" id="teDueF"><div class="field-l">截止日期</div><input class="inp" id="teDue" type="date" value="' + esc(t.due || '') + '"></div>' +
-    '<div class="field" id="teDurF"><div class="field-l">专注时长</div><div class="dur-row">' +
-      '<input class="inp" id="teMin" type="number" inputmode="numeric" min="0" max="599" value="' + durParts(t.duration).m + '"><span>分</span>' +
-      '<input class="inp" id="teSec" type="number" inputmode="numeric" min="0" max="59" value="' + durParts(t.duration).s + '"><span>秒</span>' +
+    '<div class="field" id="teDueF"><div class="field-l">' + UH('today.field.dueDate') + '</div><input class="inp" id="teDue" type="date" value="' + esc(t.due || '') + '"></div>' +
+    '<div class="field" id="teDurF"><div class="field-l">' + UH('today.field.duration') + '</div><div class="dur-row">' +
+      '<input class="inp" id="teMin" type="number" inputmode="numeric" min="0" max="599" value="' + durParts(t.duration).m + '"><span>' + UH('today.unit.minute') + '</span>' +
+      '<input class="inp" id="teSec" type="number" inputmode="numeric" min="0" max="59" value="' + durParts(t.duration).s + '"><span>' + UH('today.unit.second') + '</span>' +
     '</div></div>' +
-    '<div class="field"><div class="field-l">备注</div><input class="inp" id="teNote" maxlength="30" value="' + esc(t.note || '') + '"></div>' +
-    '<div class="acts"><button class="btn g" id="teNo">取消</button><button class="btn p" id="teOk">保存</button></div>'
+    '<div class="field"><div class="field-l">' + UH('today.field.note') + '</div><input class="inp" id="teNote" maxlength="30" value="' + esc(t.note || '') + '"></div>' +
+    '<div class="acts"><button class="btn g" id="teNo">' + UH('today.action.cancel') + '</button><button class="btn p" id="teOk">' + UH('today.action.save') + '</button></div>'
   );
 
   /* 重复方式：不重复 / 每天 / 每周（选星期几） */
@@ -774,14 +782,14 @@ function openFocusLog(it, log){
   var isMulti = it.mode === 'multi';
   var rec = log || { id: uid('il'), itemId: it.id, date: TODAY(), time: nowHHMM(), minutes:'', what:'', feel:'', tags:[] };
   var cfg = {
-    title: (isNew ? '记一次 · ' : '改这条 · ') + it.text,
-    sub: focusUnit(it) === '小时' ? '填分钟就行，卡片会按小时显示。' : '多久、做了什么，感觉随口写一句就行。',
+    title: (isNew ? U('today.log.newPrefix') : U('today.log.editPrefix')) + it.text,
+    sub: focusUnit(it) === '小时' ? U('today.log.subMinutes') : U('today.log.subDetail'),
     date: rec.date, time: rec.time, minutes: rec.minutes,
-    minutesLabel: '几分钟',
-    noteLabel: '感觉', note: rec.feel, notePlaceholder: '做完什么感觉，可留空',
-    needMinutes: true, okText: isNew ? '记上' : '保存',
+    minutesLabel: U('today.field.minutes'),
+    noteLabel: U('today.field.feel'), note: rec.feel, notePlaceholder: U('today.field.feelPlaceholder'),
+    needMinutes: true, okText: isNew ? U('today.action.logIt') : U('today.action.save'),
     onDelete: isNew ? null : function(){
-      confirmBox('删掉这条记录？', '这条会消失，那天的统计也跟着变。', function(){
+      confirmBox(U('today.confirm.deleteLogTitle'), U('today.confirm.deleteLogBody'), function(){
         S.itemLogs = S.itemLogs.filter(function(x){ return x.id !== rec.id; });
         save(function(){ toastCfg('itemLogDeleted'); }); closeSheet(); renderGoals(); renderRemind();
         if(currentPage === 'pRecords') renderProject();
@@ -797,14 +805,14 @@ function openFocusLog(it, log){
     }
   };
   if(isMulti){
-    cfg.tagLabel = it.label || '做了什么（可多选）';
-    cfg.tagOptions = (it.options && it.options.length) ? it.options : ['记了一笔'];
+    cfg.tagLabel = it.label || U('today.field.whatMulti');
+    cfg.tagOptions = (it.options && it.options.length) ? it.options : [U('today.option.oneEntry')];
     cfg.tags = rec.tags || [];
   }else{
-    cfg.tagLabel = it.label || '做了什么';
+    cfg.tagLabel = it.label || U('today.field.what');
     cfg.tagFree = true;
     cfg.tagValue = rec.what || '';
-    cfg.tagPlaceholder = it.ph || '跑步 / 背单词…（可留空）';
+    cfg.tagPlaceholder = it.ph || U('today.field.whatPlaceholder');
   }
   openLogSheet(cfg);
 }
@@ -816,15 +824,15 @@ function openCountLog(it, log){
   var isMulti = it.mode === 'multi';
   var rec = log || { id: uid('il'), itemId: it.id, date: TODAY(), time: nowHHMM(), minutes: 0, count: 1, what:'', feel:'', tags:[] };
   var cfg = {
-    title: (isNew ? '记一次 · ' : '改这条 · ') + it.text,
-    sub: '一次算 1 ' + unit + '，数字改大就是这次记好几个。',
+    title: (isNew ? U('today.log.newPrefix') : U('today.log.editPrefix')) + it.text,
+    sub: U('today.log.countSub', { unit: unit }),
     date: rec.date, time: rec.time, minutes: rec.count,
-    minutesLabel: '几' + unit,
-    quick: [1, 2, 3, 5], quickUnit: unit, quickLabel: '快捷数量',
-    noteLabel: '感觉', note: rec.feel, notePlaceholder: '做完什么感觉，可留空',
-    needMinutes: true, needMsg: '填一下数量', okText: isNew ? '记上' : '保存',
+    minutesLabel: U('today.field.countLabel', { unit: unit }),
+    quick: [1, 2, 3, 5], quickUnit: unit, quickLabel: U('today.label.quickCount'),
+    noteLabel: U('today.field.feel'), note: rec.feel, notePlaceholder: U('today.field.feelPlaceholder'),
+    needMinutes: true, needMsg: U('today.msg.needCount'), okText: isNew ? U('today.action.logIt') : U('today.action.save'),
     onDelete: isNew ? null : function(){
-      confirmBox('删掉这条记录？', '这条会消失，那天的统计也跟着变。', function(){
+      confirmBox(U('today.confirm.deleteLogTitle'), U('today.confirm.deleteLogBody'), function(){
         S.itemLogs = S.itemLogs.filter(function(x){ return x.id !== rec.id; });
         save(function(){ toastCfg('itemLogDeleted'); }); closeSheet(); renderGoals(); renderRemind();
         if(currentPage === 'pRecords') renderProject();
@@ -841,14 +849,14 @@ function openCountLog(it, log){
     }
   };
   if(isMulti){
-    cfg.tagLabel = it.label || '做了什么（可多选）';
-    cfg.tagOptions = (it.options && it.options.length) ? it.options : ['记了一笔'];
+    cfg.tagLabel = it.label || U('today.field.whatMulti');
+    cfg.tagOptions = (it.options && it.options.length) ? it.options : [U('today.option.oneEntry')];
     cfg.tags = rec.tags || [];
   }else{
-    cfg.tagLabel = it.label || '做了什么';
+    cfg.tagLabel = it.label || U('today.field.what');
     cfg.tagFree = true;
     cfg.tagValue = rec.what || '';
-    cfg.tagPlaceholder = it.ph || '可留空';
+    cfg.tagPlaceholder = it.ph || U('today.field.optional');
   }
   openLogSheet(cfg);
 }
@@ -896,11 +904,11 @@ var planShowDone = false;
 
 function countdownText(key){
   var d = diffDays(key, TODAY());
-  if(d < 0) return '已过 ' + (-d) + ' 天';
-  if(d === 0) return '就是今天';
-  if(d === 1) return '明天';
-  if(d === 2) return '后天';
-  return '还有 ' + d + ' 天';
+  if(d < 0) return U('today.label.pastDays', { n: -d });
+  if(d === 0) return U('today.label.today');
+  if(d === 1) return U('today.label.tomorrow');
+  if(d === 2) return U('today.label.dayAfter');
+  return U('today.label.leftDays', { n: d });
 }
 function planSorted(){
   return S.plans.slice().sort(function(a,b){
@@ -919,7 +927,7 @@ function openPlanView(){
 function renderPlan(){
   var q = $('planQuick');
   q.innerHTML = '';
-  [[1,'明天'],[3,'3 天后'],[7,'7 天后']].forEach(function(pair){
+  [[1,U('today.quick.tomorrow')],[3,U('today.quick.in3Days')],[7,U('today.quick.in7Days')]].forEach(function(pair){
     var b = el('button','chip' + (planDateDraft === addDays(TODAY(), pair[0]) ? ' on' : ''), pair[1]);
     b.addEventListener('click', function(){
       planDateDraft = addDays(TODAY(), pair[0]);
@@ -934,7 +942,7 @@ function renderPlan(){
   var box = $('planList');
   box.innerHTML = '';
   var list = planSorted().filter(function(p){ return planShowDone || !p.done; });
-  $('planToggleDone').textContent = planShowDone ? '隐藏已完成' : '显示已完成';
+  $('planToggleDone').textContent = planShowDone ? U('today.action.hideDone') : U('today.action.showDone');
   if(!list.length){
     box.appendChild(el('div','empty',U('today.empty.planEmpty')));
     return;
@@ -948,7 +956,7 @@ function renderPlan(){
     var d = parse(key);
     var g = el('div','pd-group');
     var h = el('div','pd-h');
-    h.appendChild(el('div','pd-d', (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日'));
+    h.appendChild(el('div','pd-d', U('today.label.monthDay', { m: d.getMonth()+1, d: d.getDate() })));
     h.appendChild(el('div','pd-w', weekdayCN(d)));
     h.appendChild(el('div','pd-c', countdownText(key)));
     g.appendChild(h);
@@ -965,7 +973,7 @@ function renderPlan(){
       var x = el('button','pd-x','×');
       x.addEventListener('click', function(ev){
         ev.stopPropagation();
-        confirmBox('删掉「' + p.title + '」？', '这条计划会消失。', function(){
+        confirmBox(U('today.confirm.deletePlanTitle', { name: p.title }), U('today.confirm.deletePlanBody'), function(){
           S.plans = S.plans.filter(function(y){ return y.id !== p.id; });
           save(function(){ toastCfg('planDeleted'); }); renderPlan(); renderTasks(); renderRemind();
         });
@@ -998,17 +1006,17 @@ function togglePlanDone(p){
 }
 function openPlanEdit(p){
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">改这条计划</div></div>' +
-    '<div class="field"><div class="field-l">哪一天</div><input class="inp" id="peDate" type="date" value="' + esc(p.date) + '"></div>' +
-    '<div class="field"><div class="field-l">做什么</div><input class="inp" id="peTitle" maxlength="30" value="' + esc(p.title) + '"></div>' +
-    '<div class="field"><div class="field-l">备注</div><input class="inp" id="peNote" maxlength="30" placeholder="可留空" value="' + esc(p.note || '') + '"></div>' +
-    '<div class="acts"><button class="btn d fx" id="peDel">删除</button>' +
-      '<button class="btn g" id="peNo">取消</button><button class="btn p" id="peOk">保存</button></div>'
+    '<div class="shd"><div class="shd-t">' + UH('today.sheet.editPlan') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.whichDay') + '</div><input class="inp" id="peDate" type="date" value="' + esc(p.date) + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.whatDo') + '</div><input class="inp" id="peTitle" maxlength="30" value="' + esc(p.title) + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.note') + '</div><input class="inp" id="peNote" maxlength="30" placeholder="' + UH('today.field.optional') + '" value="' + esc(p.note || '') + '"></div>' +
+    '<div class="acts"><button class="btn d fx" id="peDel">' + UH('today.action.delete') + '</button>' +
+      '<button class="btn g" id="peNo">' + UH('today.action.cancel') + '</button><button class="btn p" id="peOk">' + UH('today.action.save') + '</button></div>'
   );
   if(window.OLDatePicker) OLDatePicker.attach(body.querySelector('#peDate'), { allowEmpty: false });
   body.querySelector('#peNo').addEventListener('click', closeSheet);
   body.querySelector('#peDel').addEventListener('click', function(){
-    confirmBox('删掉这条计划？', '找不回来了。', function(){
+    confirmBox(U('today.confirm.deletePlanShortTitle'), U('today.confirm.deletePlanShortBody'), function(){
       S.plans = S.plans.filter(function(y){ return y.id !== p.id; });
       save(function(){ toastCfg('planDeleted'); }); closeSheet(); renderPlan(); renderTasks(); renderRemind();
     });
@@ -1031,7 +1039,7 @@ function buildDuePlanGroup(){
   var group = el('div','tgroup');
   var head = el('div','th');
   head.appendChild(el('div','th-n',U('today.label.dueToday')));
-  head.appendChild(el('div','th-c', list.length + ' 件'));
+  head.appendChild(el('div','th-c', U('today.label.dueCount', { n: list.length })));
   group.appendChild(head);
   list.forEach(function(p){
     var row = el('div','task');
@@ -1042,7 +1050,7 @@ function buildDuePlanGroup(){
     main.appendChild(el('div','task-t', p.title));
     var meta = el('div','task-m');
     var late = diffDays(p.date, t0);
-    meta.appendChild(el('span','due', late < 0 ? ('逾期 ' + (-late) + ' 天') : '今天'));
+    meta.appendChild(el('span','due', late < 0 ? U('today.label.overdueShort', { n: -late }) : U('today.label.todayShort')));
     if(p.note) meta.appendChild(el('span', null, p.note));
     main.appendChild(meta);
     var more = el('button','task-more','⋯');
@@ -1056,7 +1064,7 @@ function buildDuePlanGroup(){
 function openPlanActions(p){
   var body = openSheet(
     '<div class="shd"><div class="shd-t">' + esc(p.title) + '</div>' +
-    '<div class="shd-s">定在 ' + esc(p.date) + ' · ' + countdownText(p.date) + '</div></div>' +
+    '<div class="shd-s">' + UH('today.label.planAt', { date: p.date, when: countdownText(p.date) }) + '</div></div>' +
     '<div class="card plain" id="paAct" style="padding:0 14px"></div>'
   );
   var box = body.querySelector('#paAct');
@@ -1071,13 +1079,13 @@ function openPlanActions(p){
     r.addEventListener('click', fn);
     box.appendChild(r);
   }
-  row('推到明天', '不改内容，只换一天', function(){
+  row(U('today.menu.postponePlan'), U('today.menu.postponePlanSub'), function(){
     p.date = addDays(TODAY(), 1);
     save(function(){ toastCfg('taskPostponed'); }); closeSheet(); renderTasks(); renderPlan(); renderRemind();
   });
-  row('编辑', '改日期、内容和备注', function(){ closeSheet(); setTimeout(function(){ openPlanEdit(p); }, 180); });
-  row('删除', '删掉之后找不回来', function(){
-    confirmBox('删掉「' + p.title + '」？', '这条计划会消失。', function(){
+  row(U('today.menu.edit'), U('today.menu.editPlanSub'), function(){ closeSheet(); setTimeout(function(){ openPlanEdit(p); }, 180); });
+  row(U('today.action.delete'), U('today.menu.deletePlanSub'), function(){
+    confirmBox(U('today.confirm.deletePlanTitle', { name: p.title }), U('today.confirm.deletePlanBody'), function(){
       S.plans = S.plans.filter(function(y){ return y.id !== p.id; });
       save(function(){ toastCfg('planDeleted'); }); closeSheet(); renderTasks(); renderPlan(); renderRemind();
     });
@@ -1122,8 +1130,8 @@ function renderSchedule(){
     if(s.place) sub.push(s.place);
     if(i === nextIdx){
       var left = hhmmToMin(s.start) - nowMin;
-      if(left > 0) sub.push('还有 ' + (left >= 60 ? Math.floor(left/60) + ' 小时 ' + (left%60) + ' 分' : left + ' 分钟'));
-      else sub.push('就是现在');
+      if(left > 0) sub.push(left >= 60 ? U('today.label.scheduleLeft', { h: Math.floor(left/60), m: left%60 }) : U('today.label.scheduleLeftMin', { n: left }));
+      else sub.push(U('today.label.now'));
     }
     if(sub.length) main.appendChild(el('div','sch-p', sub.join(' · ')));
     row.appendChild(t); row.appendChild(main);
@@ -1140,20 +1148,20 @@ function openSchEdit(s){
   var isNew = !s;
   var item = s || { id: uid('s'), title:'', weekday:null, date:todayReal(), start:'08:00', end:'', place:'', note:'' };
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">' + (isNew ? '加一条安排' : '改这条安排') + '</div>' +
-    '<div class="shd-s">只写今天的，或者设成每周固定。</div></div>' +
-    '<div class="field"><div class="field-l">做什么</div><input class="inp" id="seT" maxlength="24" placeholder="比如：高数课" value="' + esc(item.title) + '"></div>' +
-    '<div class="field"><div class="field-l">重复方式</div><select class="sel" id="seRep">' +
-      '<option value="week">每周固定（按星期）</option><option value="date">只这一次（按日期）</option></select></div>' +
-    '<div class="field" id="seWdWrap"><div class="field-l">星期几</div><select class="sel" id="seWd">' +
-      '<option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option>' +
-      '<option value="5">周五</option><option value="6">周六</option><option value="0">周日</option></select></div>' +
-    '<div class="field" id="seDateWrap" style="display:none"><div class="field-l">日期</div><input class="inp" id="seDate" type="date" value="' + esc(item.date || todayReal()) + '"></div>' +
-    '<div class="row2"><div class="field"><div class="field-l">开始</div><input class="inp" id="seStart" type="time" value="' + esc(item.start || '') + '"></div>' +
-    '<div class="field"><div class="field-l">结束</div><input class="inp" id="seEnd" type="time" value="' + esc(item.end || '') + '"></div></div>' +
-    '<div class="field"><div class="field-l">地点</div><input class="inp" id="sePlace" maxlength="20" placeholder="可留空" value="' + esc(item.place || '') + '"></div>' +
-    '<div class="acts">' + (isNew ? '' : '<button class="btn d fx" id="seDel">删除</button>') +
-    '<button class="btn g" id="seNo">取消</button><button class="btn p" id="seOk">保存</button></div>'
+    '<div class="shd"><div class="shd-t">' + (isNew ? UH('today.sheet.newSch') : UH('today.sheet.editSch')) + '</div>' +
+    '<div class="shd-s">' + UH('today.hint.schScope') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.whatDo') + '</div><input class="inp" id="seT" maxlength="24" placeholder="' + UH('today.placeholder.schTitle') + '" value="' + esc(item.title) + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.repeatMode') + '</div><select class="sel" id="seRep">' +
+      '<option value="week">' + UH('today.option.repeatWeek') + '</option><option value="date">' + UH('today.option.repeatDate') + '</option></select></div>' +
+    '<div class="field" id="seWdWrap"><div class="field-l">' + UH('today.field.weekday') + '</div><select class="sel" id="seWd">' +
+      '<option value="1">' + UH('common.weekdayFull.mon') + '</option><option value="2">' + UH('common.weekdayFull.tue') + '</option><option value="3">' + UH('common.weekdayFull.wed') + '</option><option value="4">' + UH('common.weekdayFull.thu') + '</option>' +
+      '<option value="5">' + UH('common.weekdayFull.fri') + '</option><option value="6">' + UH('common.weekdayFull.sat') + '</option><option value="0">' + UH('common.weekdayFull.sun') + '</option></select></div>' +
+    '<div class="field" id="seDateWrap" style="display:none"><div class="field-l">' + UH('today.field.date') + '</div><input class="inp" id="seDate" type="date" value="' + esc(item.date || todayReal()) + '"></div>' +
+    '<div class="row2"><div class="field"><div class="field-l">' + UH('today.field.start') + '</div><input class="inp" id="seStart" type="time" value="' + esc(item.start || '') + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.end') + '</div><input class="inp" id="seEnd" type="time" value="' + esc(item.end || '') + '"></div></div>' +
+    '<div class="field"><div class="field-l">' + UH('today.field.place') + '</div><input class="inp" id="sePlace" maxlength="20" placeholder="' + UH('today.field.optional') + '" value="' + esc(item.place || '') + '"></div>' +
+    '<div class="acts">' + (isNew ? '' : '<button class="btn d fx" id="seDel">' + UH('today.action.delete') + '</button>') +
+    '<button class="btn g" id="seNo">' + UH('today.action.cancel') + '</button><button class="btn p" id="seOk">' + UH('today.action.save') + '</button></div>'
   );
   var rep = body.querySelector('#seRep');
   if(window.OLTimePicker){
@@ -1174,7 +1182,7 @@ function openSchEdit(s){
   body.querySelector('#seNo').addEventListener('click', closeSheet);
   if(!isNew){
     body.querySelector('#seDel').addEventListener('click', function(){
-      confirmBox('删掉这条安排？', '只是不再显示，已经过去的记录不受影响。', function(){
+      confirmBox(U('today.confirm.deleteSchTitle'), U('today.confirm.deleteSchBody'), function(){
         S.schedule = S.schedule.filter(function(x){ return x.id !== item.id; });
         save(function(){ toastCfg('ideaDeleted'); }); closeSheet(); renderToday();
       });

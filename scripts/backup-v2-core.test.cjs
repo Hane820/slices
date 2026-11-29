@@ -9,7 +9,7 @@ const { TextEncoder } = require('node:util');
 const { Buffer } = require('node:buffer');
 const { describe, it } = require('node:test');
 
-const SRC = path.join(__dirname, '..', 'public', 'app', 'backup-v2-core.js');
+const SRC = path.join(__dirname, '..', 'public', 'app', 'data', 'backup-v2-core.js');
 
 function loadCore() {
   const code = fs.readFileSync(SRC, 'utf8');

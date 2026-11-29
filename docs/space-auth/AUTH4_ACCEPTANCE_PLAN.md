@@ -1,6 +1,6 @@
 # Phase Auth.4 — 自动云端备份端到端验收方案（设计稿，不执行）
 
-> 依据：`public/app/cloud-backup.js` 当前实现（已连接真实 v1 上传 API、
+> 依据：`public/app/core/cloud-backup.js` 当前实现（已连接真实 v1 上传 API、
 > `markDirty` → 3s debounce → 调度上传、pending 持久化、guest 五层 fail-closed）。
 > 本轮只设计验收；Auth.4 执行时按本方案逐场景记录证据。
 

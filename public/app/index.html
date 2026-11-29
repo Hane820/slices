@@ -7,13 +7,13 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title data-i18n="common.app.name">地球online</title>
-<link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="today.css">
-<link rel="stylesheet" href="decide.css">
-<link rel="stylesheet" href="records.css">
-<link rel="stylesheet" href="diet.css">
-<link rel="stylesheet" href="settings.css">
-<link rel="stylesheet" href="pdf.css">
+<link rel="stylesheet" href="styles/base.css">
+<link rel="stylesheet" href="styles/today.css">
+<link rel="stylesheet" href="styles/decide.css">
+<link rel="stylesheet" href="styles/records.css">
+<link rel="stylesheet" href="styles/diet.css">
+<link rel="stylesheet" href="styles/settings.css">
+<link rel="stylesheet" href="styles/pdf.css">
 </head>
 <body>
 <div id="app">
@@ -273,29 +273,30 @@
 <script src="config/messages.js"></script>
 <script src="config/plugins.js"></script>
 <script src="config/writer.js"></script>
+<script src="config/core.js"></script>
 <!-- 首次文案替换：必须在上面的分组全部注册完之后、core.js/boot.js 之前 -->
 <script src="config/apply.js"></script>
 <script src="config/toast-text.js"></script>
-<script src="presets.js"></script>
-<script src="vendor/dexie.min.js"></script>
-<script src="identity.js"></script>
-<script src="startup.js"></script>
-<script src="db.js"></script>
-<script src="backup-v2-core.js"></script>
-<script src="legacy.js"></script>
-<script src="migrate.js"></script>
-<script src="core.js"></script>
-<script src="guest.js"></script>
-<script src="config-io.js"></script>
-<script src="cloud-backup.js"></script>
-<script src="auth.js"></script>
-<script src="today.js"></script>
-<script src="decide.js"></script>
-<script src="records.js"></script>
-<script src="diet.js"></script>
-<script src="settings.js"></script>
-<script src="write.js"></script>
-<script src="commit-queue.js"></script>
-<script src="boot.js"></script>
+<script src="data/presets.js"></script>
+<script src="data/vendor/dexie.min.js"></script>
+<script src="data/identity.js"></script>
+<script src="data/startup.js"></script>
+<script src="data/db.js"></script>
+<script src="data/backup-v2-core.js"></script>
+<script src="data/legacy.js"></script>
+<script src="data/migrate.js"></script>
+<script src="core/core.js"></script>
+<script src="core/guest.js"></script>
+<script src="core/config-io.js"></script>
+<script src="core/cloud-backup.js"></script>
+<script src="core/auth.js"></script>
+<script src="pages/today.js"></script>
+<script src="pages/decide.js"></script>
+<script src="pages/records.js"></script>
+<script src="pages/diet.js"></script>
+<script src="pages/settings.js"></script>
+<script src="persistence/write.js"></script>
+<script src="persistence/commit-queue.js"></script>
+<script src="startup/boot.js"></script>
 </body>
 </html>

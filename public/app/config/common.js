@@ -107,6 +107,8 @@
     'common.action.showDone': '显示已完成',
     'common.action.collapse': '收起 ▴',
     'common.action.expand': '展开 ▾',
+    'common.action.save': '保存',
+    'common.action.delete': '删除',
     'common.a11y.backToTop': '回到顶端',
     'common.weekday.sun': '日',
     'common.weekday.mon': '一',
@@ -115,6 +117,13 @@
     'common.weekday.thu': '四',
     'common.weekday.fri': '五',
     'common.weekday.sat': '六',
+    'common.weekdayFull.sun': '周日',
+    'common.weekdayFull.mon': '周一',
+    'common.weekdayFull.tue': '周二',
+    'common.weekdayFull.wed': '周三',
+    'common.weekdayFull.thu': '周四',
+    'common.weekdayFull.fri': '周五',
+    'common.weekdayFull.sat': '周六',
   });
 
   /* ===== 英文语义 key · 通用层（第二批迁移：JS 渲染的通用词） ===== */

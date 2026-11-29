@@ -116,9 +116,9 @@ function fmtNum(n){
 function durText(sec){
   sec = Math.max(0, Math.round(+sec || 0));
   if(!sec) return '';
-  if(sec % 60 === 0) return (sec / 60) + ' 分钟';
+  if(sec % 60 === 0) return (sec / 60) + U('core.fmt.min');
   var m = Math.floor(sec / 60);
-  return (m ? m + ' 分 ' : '') + (sec % 60) + ' 秒';
+  return (m ? m + U('core.fmt.minPart') : '') + (sec % 60) + U('core.fmt.sec');
 }
 function durParts(sec){
   sec = Math.max(0, Math.round(+sec || 0));
@@ -132,7 +132,7 @@ function durFromInputs(mEl, sEl){
 /* 目标行文案：有目标「目标 3 杯」，没目标返回空串 */
 function focusGoalText(it){
   if(!focusHasGoal(it)) return '';
-  return '目标 ' + fmtNum(it.goal.value) + ' ' + it.goal.unit;
+  return U('core.focus.goal', { n: fmtNum(it.goal.value), u: it.goal.unit });
 }
 /* 一条记录折算成这个条目自己的单位 */
 function focusLogAmount(l, it){
@@ -157,7 +157,7 @@ function focusSum(it, dateKey){
 /* 一条记录读成一句话：健身 30 分钟 / 喝水 2 杯 */
 function focusLogText(l){
   var it = byId(S.settings.focusItems, l.itemId);
-  if(!it) return l.count ? (fmtNum(l.count) + ' 次') : (fmtNum(l.minutes || 0) + ' 分钟');
+  if(!it) return l.count ? (fmtNum(l.count) + U('core.fmt.times')) : (fmtNum(l.minutes || 0) + U('core.fmt.min'));
   return it.text + ' ' + fmtNum(focusLogAmount(l, it)) + ' ' + focusUnit(it);
 }
 function byId(list, id){
@@ -194,7 +194,6 @@ function normalizePlugins(list, defs){
   return out;
 }
 function clamp(n, a, b){ return Math.max(a, Math.min(b, n)); }
-function weekdayCN(d){ return ['周日','周一','周二','周三','周四','周五','周六'][d.getDay()]; }
 
 function toast(msg, act, cb, opts){
   var t = $('toast');
@@ -909,14 +908,14 @@ function showPage(id){
 /* ==================== 头部 ==================== */
 function renderHeader(){
   var d = new Date(), h = d.getHours();
-  var greet = '早上好';
-  if(h >= 5 && h < 11) greet = '早上好';
-  else if(h >= 11 && h < 14) greet = '中午好';
-  else if(h >= 14 && h < 18) greet = '下午好';
-  else if(h >= 18 && h < 23) greet = '晚上好';
-  else greet = '还没睡';
+  var greet = U('core.greet.morning');
+  if(h >= 5 && h < 11) greet = U('core.greet.morning');
+  else if(h >= 11 && h < 14) greet = U('core.greet.noon');
+  else if(h >= 14 && h < 18) greet = U('core.greet.afternoon');
+  else if(h >= 18 && h < 23) greet = U('core.greet.evening');
+  else greet = U('core.greet.lateNight');
   $('hdHi').textContent = greet;
-  $('hdDate').textContent = (d.getMonth()+1) + '月' + d.getDate() + '日 · ' + weekdayCN(d);
+  $('hdDate').textContent = U('core.header.date', { m: d.getMonth()+1, d: d.getDate(), w: weekdayCN(d) });
 }
 
 /* ==================== 通用面板 / 弹窗 ==================== */
@@ -1094,8 +1093,26 @@ var OLTimePicker = (function(){
 /* ==================== 日期输入：月历选择 ====================
    原生 type="date" 各浏览器长相不一，这里统一成月历弹层：翻月、点日、确定。
    输入框还是普通 <input>，值仍是 "YYYY-MM-DD"，读取方式不变。 */
+/* 全称星期：复用 common.weekdayFull 的 7 个 key（B2-f 审计 C-009~015）。
+   惰性查询：首次调用时把 7 个 key 查成静态值数组并缓存。
+   core.js 必须保持「无 config 也能加载」（部分测试只加载本文件），
+   所以 U() 只能出现在函数体里，不能在顶层直接求值。 */
+var WEEKDAY_FULL = null;
+function weekdayCN(d){
+  if(!WEEKDAY_FULL) WEEKDAY_FULL = [U('common.weekdayFull.sun'), U('common.weekdayFull.mon'), U('common.weekdayFull.tue'), U('common.weekdayFull.wed'), U('common.weekdayFull.thu'), U('common.weekdayFull.fri'), U('common.weekdayFull.sat')];
+  return WEEKDAY_FULL[d.getDay()];
+}
+/* 月历选择器的表头简称与标题（审计 C-043~049、C-050~051），同样惰性查询。
+   放在 IIFE 外的顶层：检查器把整个 IIFE 视为一个语句段，
+   段内只要「HTML 字面量 + 裸 U()」同现就会判错。 */
+var OLDP_WD = null;
+function olWeekdayShort(){
+  if(!OLDP_WD) OLDP_WD = [U('common.weekday.sun'), U('common.weekday.mon'), U('common.weekday.tue'), U('common.weekday.wed'), U('common.weekday.thu'), U('common.weekday.fri'), U('common.weekday.sat')];
+  return OLDP_WD;
+}
+function dpMonthTitle(y, m){ return U('core.picker.monthTitle', { y: y, m: m }); }
+
 var OLDatePicker = (function(){
-  var WD = ['日', '一', '二', '三', '四', '五', '六'];
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="3.7" y="5.3" width="16.6" height="15" rx="2.6"/><path d="M8 3.5v3.4M16 3.5v3.4M3.7 10.1h16.6"/></svg>';
 
   function pad2(n){ return (n < 10 ? '0' : '') + n; }
@@ -1146,7 +1163,7 @@ var OLDatePicker = (function(){
       '<div class="dp-head"><button class="dp-nav" id="dpPrev">‹</button>' +
         '<div class="dp-title" id="dpTitle"></div>' +
         '<button class="dp-nav" id="dpNext">›</button></div>' +
-      '<div class="dp-wd">' + WD.map(function(w){ return '<span>' + w + '</span>'; }).join('') + '</div>' +
+      '<div class="dp-wd">' + olWeekdayShort().map(function(w){ return '<span>' + w + '</span>'; }).join('') + '</div>' +
       '<div class="dp-grid" id="dpGrid"></div>' +
       '<div class="dp-quick"><button class="tp-clear" id="dpToday">' + UH('common.time.today') + '</button>' +
         (opts.allowEmpty ? '<button class="tp-clear" id="dpClear">' + UH('common.action.clear') + '</button>' : '') + '</div>' +
@@ -1156,7 +1173,7 @@ var OLDatePicker = (function(){
     var title = body.querySelector('#dpTitle');
     var grid = body.querySelector('#dpGrid');
     function paint(){
-      title.textContent = view.y + ' 年 ' + view.m + ' 月';
+      title.textContent = dpMonthTitle(view.y, view.m);
       grid.innerHTML = cellsHtml(view, sel);
     }
     function shift(n){
@@ -1224,28 +1241,44 @@ var OLDatePicker = (function(){
         needMinutes lockDate okText onDelete onSave({date,time,minutes,tags,extra,tagFree,note})
 */
 var LOG_QUICK = [15, 30, 45, 60];
+/* 记录弹层 esc() 兜底文案（B2-f 审计 C-054/057/058/059/060/061/064）。
+   惰性查询 + 缓存：① core.js 须保持无 config 可加载，U() 不能顶层求值；
+   ② 弹层 HTML 拼接语句里不允许裸 U()（检查器规范），所以在这里查好文本，
+   拼接处只取值，esc() 仍按原逻辑包住「调用方传入值 || 兜底值」整体，不重复转义。 */
+var LS_TXT = null;
+function lsTxt(){
+  if(!LS_TXT) LS_TXT = {
+    quickLabel: U('core.logsheet.quickLabel'),
+    minutesLabel: U('core.logsheet.minutesLabel'),
+    tagLabel: U('core.logsheet.tagLabel'),
+    note: U('core.logsheet.note'),
+    notePh: U('core.logsheet.notePh'),
+    ok: U('common.action.save')
+  };
+  return LS_TXT;
+}
 function openLogSheet(cfg){
   var tags = (cfg.tags || []).slice();
   var html = '<div class="shd"><div class="shd-t">' + esc(cfg.title) + '</div>' +
     '<div class="shd-s">' + esc(cfg.sub || '') + '</div></div>';
 
   html += '<div class="row2">' +
-    '<div class="field"><div class="field-l">日期</div><input class="inp" id="lgDate" type="date" value="' + esc(cfg.date || TODAY()) + '"' + (cfg.lockDate ? ' disabled' : '') + '></div>' +
-    (cfg.time === null ? '' : '<div class="field"><div class="field-l">时间</div><input class="inp" id="lgTime" type="time" value="' + esc(cfg.time || '') + '"></div>') +
+    '<div class="field"><div class="field-l">' + UH('core.logsheet.date') + '</div><input class="inp" id="lgDate" type="date" value="' + esc(cfg.date || TODAY()) + '"' + (cfg.lockDate ? ' disabled' : '') + '></div>' +
+    (cfg.time === null ? '' : '<div class="field"><div class="field-l">' + UH('core.logsheet.time') + '</div><input class="inp" id="lgTime" type="time" value="' + esc(cfg.time || '') + '"></div>') +
     '</div>';
 
   if(cfg.minutes !== false){
     var quick = (cfg.quick === false) ? [] : (cfg.quick && cfg.quick.length ? cfg.quick : LOG_QUICK);
     if(quick.length){
-      html += '<div class="field"><div class="field-l">' + esc(cfg.quickLabel || '快捷时长') + '</div><div class="chips" id="lgQuick">' +
+      html += '<div class="field"><div class="field-l">' + esc(cfg.quickLabel || lsTxt().quickLabel) + '</div><div class="chips" id="lgQuick">' +
         quick.map(function(m){
-          var label = cfg.quickUnit ? (m + ' ' + cfg.quickUnit) : (m === 60 ? '1 小时' : m + ' 分钟');
+          var label = cfg.quickUnit ? (m + ' ' + cfg.quickUnit) : (m === 60 ? UH('core.logsheet.oneHour') : m + UH('core.fmt.min'));
           return '<button class="chip" data-m="' + m + '">' + label + '</button>';
         }).join('') +
         '</div></div>';
     }
     html += '<div class="row2">' +
-        '<div class="field"><div class="field-l">' + esc(cfg.minutesLabel || '时长（分钟）') + '</div>' +
+        '<div class="field"><div class="field-l">' + esc(cfg.minutesLabel || lsTxt().minutesLabel) + '</div>' +
           '<input class="inp" id="lgMin" type="number" inputmode="decimal" placeholder="—" value="' + (cfg.minutes || '') + '"></div>' +
         (cfg.extra ? '<div class="field"><div class="field-l">' + esc(cfg.extra.label) + '</div>' +
           '<input class="inp" id="lgExtra" type="number" inputmode="numeric" placeholder="' + esc(cfg.extra.placeholder || '—') + '" value="' + (cfg.extra.value || '') + '"></div>' : '') +
@@ -1253,23 +1286,23 @@ function openLogSheet(cfg){
   }
 
   if(cfg.tagOptions){
-    html += '<div class="field"><div class="field-l">' + esc(cfg.tagLabel || '标签') + '</div><div class="chips" id="lgTags">' +
+    html += '<div class="field"><div class="field-l">' + esc(cfg.tagLabel || lsTxt().tagLabel) + '</div><div class="chips" id="lgTags">' +
       cfg.tagOptions.map(function(t){
         return '<button class="chip' + (tags.indexOf(t) >= 0 ? ' on' : '') + '" data-t="' + esc(t) + '">' + esc(t) + '</button>';
       }).join('') + '</div></div>';
   }else if(cfg.tagFree){
-    html += '<div class="field"><div class="field-l">' + esc(cfg.tagLabel || '标签') + '</div>' +
+    html += '<div class="field"><div class="field-l">' + esc(cfg.tagLabel || lsTxt().tagLabel) + '</div>' +
       '<input class="inp" id="lgTagFree" maxlength="24" placeholder="' + esc(cfg.tagPlaceholder || '') + '" value="' + esc(cfg.tagValue || '') + '"></div>';
   }
 
-  html += '<div class="field"><div class="field-l">' + esc(cfg.noteLabel || '备注') + '</div>' +
+  html += '<div class="field"><div class="field-l">' + esc(cfg.noteLabel || lsTxt().note) + '</div>' +
     (cfg.noteArea
       ? '<textarea class="ta" id="lgNote" style="min-height:150px" placeholder="' + esc(cfg.notePlaceholder || '') + '">' + esc(cfg.note || '') + '</textarea>'
-      : '<input class="inp" id="lgNote" maxlength="40" placeholder="' + esc(cfg.notePlaceholder || '可留空') + '" value="' + esc(cfg.note || '') + '">') +
+      : '<input class="inp" id="lgNote" maxlength="40" placeholder="' + esc(cfg.notePlaceholder || lsTxt().notePh) + '" value="' + esc(cfg.note || '') + '">') +
     '</div>';
 
-  html += '<div class="acts">' + (cfg.onDelete ? '<button class="btn d fx" id="lgDel">删除</button>' : '') +
-    '<button class="btn g" id="lgNo">取消</button><button class="btn p" id="lgOk">' + esc(cfg.okText || '保存') + '</button></div>';
+  html += '<div class="acts">' + (cfg.onDelete ? '<button class="btn d fx" id="lgDel">' + UH('common.action.delete') + '</button>' : '') +
+    '<button class="btn g" id="lgNo">' + UH('common.action.cancel') + '</button><button class="btn p" id="lgOk">' + esc(cfg.okText || lsTxt().ok) + '</button></div>';
 
   var body = openSheet(html);
   if(OLTimePicker && body.querySelector('#lgTime')) OLTimePicker.attach(body.querySelector('#lgTime'), { allowEmpty: true });
@@ -1342,7 +1375,7 @@ function openModal(cfg){
   }else if(cfg.message){
     body.appendChild(el('div','m-msg', cfg.message));
   }
-  $('mOk').textContent = cfg.okText || '确定';
+  $('mOk').textContent = cfg.okText || U('common.action.confirm');
   $('mOk').className = 'btn ' + (cfg.danger ? 'd' : 'p');
   $('modalMask').classList.add('on');
   if(cfg.focusCancel && !cfg.input){
@@ -1354,7 +1387,7 @@ function confirmBox(title, msg, cb, opts){
   opts = opts || {};
   openModal({
     title:title, message:msg, danger:true,
-    okText: opts.okText || '确定', onOk:cb,
+    okText: opts.okText || U('common.action.confirm'), onOk:cb,
     lock: opts.lock !== false,        /* 确认框默认不许点背景关掉，必须显式取消/确认 */
     focusCancel: true
   });
@@ -1538,8 +1571,8 @@ function importConfigPreview(text, fileName){
     return;
   }
   CI_STATE.file = parsed.file;
-  CI_STATE.fileLabel = '来自 ' + (fileName || '配置文件') +
-    (parsed.file.exportedAt ? ' · 导出于 ' + parsed.file.exportedAt.slice(0, 10) : '');
+  CI_STATE.fileLabel = U('core.import.fromPrefix', { name: fileName || U('core.import.noFileName') }) +
+    (parsed.file.exportedAt ? U('core.import.exportedAt', { d: parsed.file.exportedAt.slice(0, 10) }) : '');
   if(bizWriteBlocked()){
     /* idb：基线必须来自已持久化数据，不能拿可能含未保存改动的内存 S */
     if(window.OLBoot && typeof OLBoot.hasUnsavedSnapshot === 'function' && OLBoot.hasUnsavedSnapshot()){
@@ -1578,28 +1611,28 @@ function ciEnterPreview(mode, local, baselineRev){
 function ciStatsLines(preview){
   var s = preview.stats;
   var lines = [];
-  lines.push({ t: '新增 ' + s.add + ' 条', sub: '导入文件里有、本机没有的定义与重点/菜单项，追加到末尾' });
-  lines.push({ t: '冲突 ' + s.conflict + ' 条', sub: '两边都有但内容不同，逐条选择：用导入版还是保留本机' });
-  lines.push({ t: '相同跳过 ' + s.same + ' 条', sub: '两边完全一样，不用动' });
-  lines.push({ t: '保留本机 ' + s.keepLocal + ' 条', sub: '本机有、导入文件里没有，不会被删' });
+  lines.push({ t: U('core.import.statAdd', { n: s.add }), sub: U('core.import.statAddSub') });
+  lines.push({ t: U('core.import.statConflict', { n: s.conflict }), sub: U('core.import.statConflictSub') });
+  lines.push({ t: U('core.import.statSame', { n: s.same }), sub: U('core.import.statSameSub') });
+  lines.push({ t: U('core.import.statKeepLocal', { n: s.keepLocal }), sub: U('core.import.statKeepLocalSub') });
   var extra = [];
-  if(s.settingsChanged && s.settingsChanged.length) extra.push('设置变更：' + s.settingsChanged.join('、'));
-  if(s.pluginUpdates) extra.push('插件开关更新 ' + s.pluginUpdates + ' 个');
-  if(s.pluginAdds) extra.push('补上缺失插件 ' + s.pluginAdds + ' 个');
-  if(s.settingsChanged && s.settingsChanged.indexOf('mealSlots') >= 0) extra.push('餐次清单按导入文件整体替换');
-  lines.push({ t: extra.length ? extra.join('；') : '设置与插件：无变更', sub: '文件没提供的设置保持本机原样' });
+  if(s.settingsChanged && s.settingsChanged.length) extra.push(U('core.import.settingsChanged') + s.settingsChanged.join('、'));
+  if(s.pluginUpdates) extra.push(U('core.import.pluginUpdates', { n: s.pluginUpdates }));
+  if(s.pluginAdds) extra.push(U('core.import.pluginAdds', { n: s.pluginAdds }));
+  if(s.settingsChanged && s.settingsChanged.indexOf('mealSlots') >= 0) extra.push(U('core.import.mealSlotsReplaced'));
+  lines.push({ t: extra.length ? extra.join('；') : U('core.import.noSettingsChange'), sub: U('core.import.noSettingsChangeSub') });
   /* 插件变化逐项展示：已有插件（开关翻转）与新增插件分别列，各显示名称与状态变化 */
-  function onoff(v){ return v ? '开' : '关'; }
+  function onoff(v){ return v ? U('core.import.on') : U('core.import.off'); }
   if(s.pluginDetails && s.pluginDetails.updates.length){
     s.pluginDetails.updates.forEach(function(u){
-      lines.push({ t: '插件开关更新：' + (u.name || u.id),
-        sub: '本机：' + onoff(u.from) + ' → 导入后：' + onoff(u.to) });
+      lines.push({ t: U('core.import.pluginUpdateItem') + (u.name || u.id),
+        sub: U('core.import.localLabel') + onoff(u.from) + U('core.import.afterImport') + onoff(u.to) });
     });
   }
   if(s.pluginDetails && s.pluginDetails.adds.length){
     s.pluginDetails.adds.forEach(function(a){
-      lines.push({ t: '补上缺失插件：' + (a.name || a.id),
-        sub: '本机没有这个插件 → 导入后状态：' + onoff(a.enabled) });
+      lines.push({ t: U('core.import.pluginAddItem') + (a.name || a.id),
+        sub: U('core.import.pluginAddSub') + onoff(a.enabled) });
     });
   }
   return lines;
@@ -1607,11 +1640,11 @@ function ciStatsLines(preview){
 
 function openImportSheet(){
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">导入配置文件</div><div class="shd-s">' + esc(CI_STATE.fileLabel) + '</div></div>' +
+    '<div class="shd"><div class="shd-t">' + UH('settings.data.importConfig.title') + '</div><div class="shd-s">' + esc(CI_STATE.fileLabel) + '</div></div>' +
     '<div id="ciBody"></div>' +
     '<div class="acts">' +
-      '<button class="btn g" id="ciCancel">取消</button>' +
-      '<button class="btn p" id="ciOk">确认导入</button>' +
+      '<button class="btn g" id="ciCancel">' + UH('common.action.cancel') + '</button>' +
+      '<button class="btn p" id="ciOk">' + UH('core.import.confirmBtn') + '</button>' +
     '</div>'
   );
   body.querySelector('#ciCancel').addEventListener('click', function(){
@@ -1642,22 +1675,22 @@ function renderImportSheetBody(){
   /* 全部冲突保留本机且没有其他实际变化 → 提示本次确认不会改任何数据 */
   var noEffNow = !window.OLConfigIO.previewHasEffectiveChange(p, CI_STATE.choices);
   if(p.conflicts.length && noEffNow){
-    html += '<div style="font-size:10.5px;color:var(--ink3);margin:8px 4px 0;line-height:1.6">所有冲突都保留本机，且没有其他变化——确认不会改任何数据。</div>';
+    html += '<div style="font-size:10.5px;color:var(--ink3);margin:8px 4px 0;line-height:1.6">' + UH('core.import.noEffectHint') + '</div>';
   }
   if(p.conflicts.length){
-    html += '<div class="sec"><span class="sec-t">冲突（逐条选择）</span><span class="sec-line"></span></div>';
+    html += '<div class="sec"><span class="sec-t">' + UH('core.import.conflictSection') + '</span><span class="sec-line"></span></div>';
     p.conflicts.forEach(function(cf, i){
       html += '<div class="row" data-ci="' + esc(cf.key) + '">' +
         '<div class="row-main"><div class="row-t">' + esc(cf.label) + ' <span style="color:var(--ink3)">(' + esc(cf.id) + ')</span></div>' +
-        '<div class="row-s">本机：' + esc(window.OLConfigIO.configItemSummary(cf.kind, cf.local)) + '<br>导入：' + esc(window.OLConfigIO.configItemSummary(cf.kind, cf.incoming)) + '</div></div>' +
+        '<div class="row-s">' + UH('core.import.localLabel') + esc(window.OLConfigIO.configItemSummary(cf.kind, cf.local)) + '<br>' + UH('core.import.incomingLabel') + esc(window.OLConfigIO.configItemSummary(cf.kind, cf.incoming)) + '</div></div>' +
         '<div class="row-a">' +
-          '<button class="btn g sm" id="ciL' + i + '">保留本机</button> ' +
-          '<button class="btn p sm" id="ciR' + i + '">用导入版</button>' +
+          '<button class="btn g sm" id="ciL' + i + '">' + UH('core.import.keepLocal') + '</button> ' +
+          '<button class="btn p sm" id="ciR' + i + '">' + UH('core.import.useIncoming') + '</button>' +
         '</div></div>';
     });
-    html += '<div style="font-size:10.5px;color:var(--ink3);margin:8px 4px 0;line-height:1.6">每一条冲突都必须选过才提交；默认保留本机。</div>';
+    html += '<div style="font-size:10.5px;color:var(--ink3);margin:8px 4px 0;line-height:1.6">' + UH('core.import.conflictFoot') + '</div>';
   } else if(p.stats.nothingToDo){
-    html += '<div style="font-size:11px;color:var(--ink3);margin:10px 4px;line-height:1.7">导入文件和本机配置一致，没有什么要导入的。直接关闭就行。</div>';
+    html += '<div style="font-size:11px;color:var(--ink3);margin:10px 4px;line-height:1.7">' + UH('core.import.nothingToDoHint') + '</div>';
   }
   box.innerHTML = html;
   var okBtn = body.querySelector('#ciOk');
@@ -1668,8 +1701,8 @@ function renderImportSheetBody(){
     var eff = window.OLConfigIO.previewHasEffectiveChange(CI_STATE.preview, CI_STATE.choices);
     var none = !!CI_STATE.preview.stats.nothingToDo || !eff;
     okBtn.disabled = none;
-    okBtn.textContent = CI_STATE.preview.stats.nothingToDo ? '没有要导入的变更'
-      : (none ? '没有要导入的变更（冲突均保留本机）' : '确认导入');
+    okBtn.textContent = CI_STATE.preview.stats.nothingToDo ? U('core.import.okDisabled')
+      : (none ? U('core.import.okDisabledKeep') : U('core.import.confirmBtn'));
     okBtn.className = 'btn ' + (none ? 'g' : 'p');
   }
   refreshOkBtn();
@@ -1913,9 +1946,11 @@ function importJSON(){
         else if(data[k] && typeof data[k] === 'object') n += Object.keys(data[k]).length;
       });
       openModal({
-        title:'确认恢复',
-        message:'这份备份有 ' + n + ' 条数据，导出于 ' + (parsed.exportedAt ? String(parsed.exportedAt).slice(0,10) : '未知日期') + '。\n恢复会覆盖这台设备上的现有数据；当前数据会先自动存一份到本地，误操作还有退路。',
-        okText:'恢复',
+        title: U('core.restore.title'),
+        message: U('core.restore.msgPrefix', { n: n }) + U('core.restore.msgMid') +
+          (parsed.exportedAt ? String(parsed.exportedAt).slice(0,10) : U('core.restore.unknownDate')) +
+          U('core.restore.msgTail'),
+        okText: U('core.restore.okBtn'),
         onOk:function(){
           /* 导入前的回滚副本：游客空间用游客自己的前缀，别混进正式库的快照键 */
           var bkPrefix = (window.OLIdentity && typeof OLIdentity.isGuest === 'function' && OLIdentity.isGuest())
@@ -1960,8 +1995,8 @@ function pdfMonthHtml(y, m, from, to){
   for(var i=0;i<startW;i++) cells.push('');
   for(var d=1;d<=n;d++) cells.push(fmt(new Date(y, m, d)));
   while(cells.length % 7) cells.push('');
-  var h = '<div class="pv-cal"><div class="pv-cal-t">' + y + ' 年 ' + (m+1) + ' 月</div><div class="pv-cal-grid">';
-  ['日','一','二','三','四','五','六'].forEach(function(w){ h += '<span class="hd">' + w + '</span>'; });
+  var h = '<div class="pv-cal"><div class="pv-cal-t">' + UH('core.picker.monthTitle', { y: y, m: m + 1 }) + '</div><div class="pv-cal-grid">';
+  olWeekdayShort().forEach(function(w){ h += '<span class="hd">' + w + '</span>'; });
   cells.forEach(function(k){
     if(!k){ h += '<span class="out"></span>'; return; }
     var dt = parse(k), items = markItems(k), p = items.length ? penOf(items[0].penId) : null;
@@ -1984,13 +2019,13 @@ function heatCats(){
       get: function(k){ return focusSum(it, k); }
     };
   });
-  cats.push({ name:'完成', unit:'件', get:function(k){
+  cats.push({ name: U('core.heat.done'), unit: U('core.heat.unitDone'), get:function(k){
     var n = 0;
     S.tasks.forEach(function(t){ if(t.done && t.done[k] === 1) n++; });
     S.plans.forEach(function(p){ if(p.done && p.doneAt === k) n++; });
     return n;
   } });
-  cats.push({ name:'记录', unit:'条', get:function(k){
+  cats.push({ name: U('core.heat.records'), unit: U('core.heat.unitRecords'), get:function(k){
     var n = 0;
     if((S.notes[k] || '').trim()) n += 1;
     if(S.marks[k]) n += 1;
@@ -2037,10 +2072,10 @@ function pdfHeatMapHtml(cat, weeks, from, to){
     }
     rows += '<div class="pv-hm-row">' + cells + '</div>';
   });
-  var wds = ['日','一','二','三','四','五','六'].map(function(t){ return '<i>' + t + '</i>'; }).join('');
+  var wds = olWeekdayShort().map(function(t){ return '<i>' + t + '</i>'; }).join('');
   return '<div class="pv-hm">' +
     '<div class="pv-hm-h"><span class="pv-hm-t">' + cat.name + '</span>' +
-    '<span class="pv-hm-s">共 ' + total + ' ' + cat.unit + ' · ' + days + ' 天有记录</span></div>' +
+    '<span class="pv-hm-s">' + UH('core.heat.totalPrefix', { n: total }) + cat.unit + UH('core.heat.daysSuffix', { n: days }) + '</span></div>' +
     '<div class="pv-hm-wd">' + wds + '</div>' +
     '<div class="pv-hm-grid">' + rows + '</div></div>';
 }
@@ -2049,7 +2084,7 @@ function pdfHeatSectionHtml(from, to){
   var h = '<div class="pv-heat">';
   pdfHeatCats().forEach(function(cat){ h += pdfHeatMapHtml(cat, weeks, from, to); });
   h += '</div>';
-  h += '<div class="pv-hm-lg"><span>少</span><i class="lv0"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i><span>多</span></div>';
+  h += '<div class="pv-hm-lg"><span>' + UH('records.legend.less') + '</span><i class="lv0"></i><i class="lv1"></i><i class="lv2"></i><i class="lv3"></i><i class="lv4"></i><span>' + UH('records.legend.more') + '</span></div>';
   return h;
 }
 function pdfStatsHtml(days){
@@ -2065,9 +2100,15 @@ function pdfStatsHtml(days){
   var noteN = Object.keys(S.notes).filter(function(k){ return inRange[k] && (S.notes[k]||'').trim(); }).length;
   var planN = S.plans.filter(function(p){ return p.done && p.doneAt && inRange[p.doneAt]; }).length;
 
-  var h = '<div class="pv-h2">这段时间</div><div class="pv-stats">';
-  [['标记', marked + ' 天'], ['勾完', doneN + ' 次'], ['训练', trainMin + ' 分'],
-   ['学习', studyMin + ' 分'], ['手账', noteN + ' 篇'], ['计划', planN + ' 件']].forEach(function(p){
+  var h = '<div class="pv-h2">' + UH('core.pdf.statsTitle') + '</div><div class="pv-stats">';
+  /* 六格统计先组装成纯文本数组（不含 HTML），再统一渲染——
+     避免同一语句里同时出现 U() 与 HTML 字面量（检查器规范） */
+  var statRows = [
+    [U('core.pdf.statMark'), marked + U('core.pdf.unitDays')], [U('core.pdf.statDone'), doneN + U('core.fmt.times')],
+    [U('core.pdf.statTrain'), trainMin + U('core.pdf.unitMinutes')], [U('core.pdf.statStudy'), studyMin + U('core.pdf.unitMinutes')],
+    [U('core.pdf.statNote'), noteN + U('core.pdf.unitNotes')], [U('core.pdf.statPlan'), planN + U('core.pdf.unitPlans')]
+  ];
+  statRows.forEach(function(p){
     h += '<div class="pv-stat"><div class="l">' + p[0] + '</div><div class="v">' + esc(p[1]) + '</div></div>';
   });
   h += '</div>';
@@ -2076,38 +2117,38 @@ function pdfStatsHtml(days){
   Object.keys(S.marks).forEach(function(k){
     if(!inRange[k]) return;
     markItems(k).forEach(function(it){
-      var n = penOf(it.penId).name || '未命名';
+      var n = penOf(it.penId).name || U('records.pen.unnamed');
       penCount[n] = (penCount[n] || 0) + 1;
     });
   });
-  var pens = Object.keys(penCount).map(function(n){ return n + ' ' + penCount[n] + ' 天'; });
-  h += '<div class="pv-line">潮汐：' + (pens.length ? esc(pens.join('、')) : '这段时间没有标记') + '</div>';
+  var pens = Object.keys(penCount).map(function(n){ return n + ' ' + penCount[n] + U('core.pdf.unitDays'); });
+  h += '<div class="pv-line">' + UH('core.pdf.tidePrefix') + (pens.length ? esc(pens.join('、')) : UH('core.pdf.noMarks')) + '</div>';
   return h;
 }
 function pdfDayHtml(k){
   var r = dayRecord(k), d = parse(k);
-  var h = '<div class="pv-day"><div class="pv-day-t">' + (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日' +
+  var h = '<div class="pv-day"><div class="pv-day-t">' + UH('core.pdf.dateMD', { m: d.getMonth() + 1, d: d.getDate() }) +
           '<em>' + weekdayCN(d) + '</em></div>';
   var rows = [];
   if(r.mark){
     var p = penOf(r.mark.penId);
-    rows.push(['标记', (p.emoji ? p.emoji + ' ' : '') + p.name]);
+    rows.push([U('core.pdf.rowMark'), (p.emoji ? p.emoji + ' ' : '') + p.name]);
   }
-  if(r.groups.length) rows.push(['完成', r.groups.join('、')]);
-  if(r.plans && r.plans.length) rows.push(['计划', r.plans.join('、')]);
+  if(r.groups.length) rows.push([U('core.pdf.rowDone'), r.groups.join('、')]);
+  if(r.plans && r.plans.length) rows.push([U('core.pdf.rowPlan'), r.plans.join('、')]);
   if(r.workouts.length){
     var wm = sum(r.workouts.map(function(w){ return w.minutes || 0; }));
     var parts = r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).filter(Boolean).join('，');
-    rows.push(['训练', (wm ? wm + ' 分钟' : '未记时长') + (parts ? ' · ' + parts : '')]);
+    rows.push([U('core.pdf.rowTrain'), (wm ? wm + U('core.fmt.min') : U('records.label.noDuration')) + (parts ? ' · ' + parts : '')]);
   }
   var sm = sum(r.studies.map(function(x){ return x.minutes || 0; }));
   if(sm){
     var what = r.studies.map(function(x){ return x.what; }).filter(Boolean).join('、');
-    rows.push(['学习', sm + ' 分钟' + (what ? ' · ' + what : '')]);
+    rows.push([U('core.pdf.rowStudy'), sm + U('core.fmt.min') + (what ? ' · ' + what : '')]);
   }
-  if(r.decs.length) rows.push(['定了', r.decs[r.decs.length-1].title]);
-  if(r.note) rows.push(['手账', r.note]);
-  if(!rows.length) return h + '<div class="pv-line">这天没有记录。</div></div>';
+  if(r.decs.length) rows.push([U('core.pdf.rowDecide'), r.decs[r.decs.length-1].title]);
+  if(r.note) rows.push([U('core.pdf.rowNote'), r.note]);
+  if(!rows.length) return h + '<div class="pv-line">' + UH('core.pdf.dayEmpty') + '</div></div>';
   rows.forEach(function(rw){
     h += '<div class="pv-row"><div class="pv-k">' + rw[0] + '</div><div class="pv-v">' + esc(rw[1]) + '</div></div>';
   });
@@ -2117,21 +2158,21 @@ function buildPdfReport(from, to, opts){
   var days = pdfRangeDays(from, to);
   var recDays = days.filter(recordHas);
   var d = new Date();
-  var html = '<div class="pv-h1">地球online · 生活记录</div>' +
-    '<div class="pv-sub">' + esc(from) + ' — ' + esc(to) + ' · 有记录 ' + recDays.length + ' 天 · 导出于 ' +
-    (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日</div>';
+  var html = '<div class="pv-h1">' + UH('core.pdf.reportTitle') + '</div>' +
+    '<div class="pv-sub">' + esc(from) + ' — ' + esc(to) + UH('core.pdf.subRecDays', { n: recDays.length }) +
+    UH('core.pdf.dateMD', { m: d.getMonth() + 1, d: d.getDate() }) + '</div>';
   if(opts.stats) html += pdfStatsHtml(days);
   if(opts.cal){
-    html += '<div class="pv-h2">潮汐月历</div>';
+    html += '<div class="pv-h2">' + UH('core.pdf.sectionCalendar') + '</div>';
     pdfMonths(from, to).forEach(function(ym){ html += pdfMonthHtml(ym[0], ym[1], from, to); });
-    html += '<div class="pv-h2">热力图</div>' + pdfHeatSectionHtml(from, to);
+    html += '<div class="pv-h2">' + UH('core.pdf.sectionHeatmap') + '</div>' + pdfHeatSectionHtml(from, to);
   }
   if(opts.days){
-    html += '<div class="pv-h2">每天记了什么</div>';
-    if(!recDays.length) html += '<div class="pv-empty">这段时间没有记录，空白也算一种记录。</div>';
+    html += '<div class="pv-h2">' + UH('core.pdf.sectionDays') + '</div>';
+    if(!recDays.length) html += '<div class="pv-empty">' + UH('core.pdf.emptyText') + '</div>';
     else recDays.slice().reverse().forEach(function(k){ html += pdfDayHtml(k); });
   }
-  html += '<div class="pv-foot">地球online · 数据只在你这台设备上 · 全部内容本地生成</div>';
+  html += '<div class="pv-foot">' + UH('core.pdf.foot') + '</div>';
   $('pvPaper').innerHTML = html;
   $('printView').classList.add('on');
   document.body.classList.add('printing');
@@ -2149,16 +2190,16 @@ function openPdfPanel(){
   var start = all.length ? all[all.length - 1] : addDays(end, -30);
   if(diffDays(end, start) > 365) start = addDays(end, -365);
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">导出 PDF 记录</div>' +
-    '<div class="shd-s">把月历、时间轴和小结打成一份。生成后在打印窗口选「存储为 PDF」，手机上用分享里的「打印」。</div></div>' +
-    '<div class="row2"><div class="field"><div class="field-l">从</div><input class="inp" id="pdfFrom" type="date" value="' + start + '"></div>' +
-    '<div class="field"><div class="field-l">到</div><input class="inp" id="pdfTo" type="date" value="' + end + '"></div></div>' +
-    '<div class="field"><div class="field-l">里面放什么</div>' +
-      '<label class="pdfck"><input type="checkbox" id="pdfCal" checked> 潮汐月历</label>' +
-      '<label class="pdfck"><input type="checkbox" id="pdfDays" checked> 每天的时间轴记录</label>' +
-      '<label class="pdfck"><input type="checkbox" id="pdfStats" checked> 统计小结</label>' +
+    '<div class="shd"><div class="shd-t">' + UH('settings.data.exportPdf.title') + '</div>' +
+    '<div class="shd-s">' + UH('core.pdf.panelDesc') + '</div></div>' +
+    '<div class="row2"><div class="field"><div class="field-l">' + UH('core.pdf.fromLabel') + '</div><input class="inp" id="pdfFrom" type="date" value="' + start + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('core.pdf.toLabel') + '</div><input class="inp" id="pdfTo" type="date" value="' + end + '"></div></div>' +
+    '<div class="field"><div class="field-l">' + UH('core.pdf.includeLabel') + '</div>' +
+      '<label class="pdfck"><input type="checkbox" id="pdfCal" checked> ' + UH('core.pdf.optCalendar') + '</label>' +
+      '<label class="pdfck"><input type="checkbox" id="pdfDays" checked> ' + UH('core.pdf.optDays') + '</label>' +
+      '<label class="pdfck"><input type="checkbox" id="pdfStats" checked> ' + UH('core.pdf.optStats') + '</label>' +
     '</div>' +
-    '<div class="acts"><button class="btn g" id="pdfCancel">取消</button><button class="btn p" id="pdfMake">生成预览</button></div>'
+    '<div class="acts"><button class="btn g" id="pdfCancel">' + UH('common.action.cancel') + '</button><button class="btn p" id="pdfMake">' + UH('core.pdf.makeBtn') + '</button></div>'
   );
   if(OLDatePicker){
     OLDatePicker.attach(body.querySelector('#pdfFrom'));

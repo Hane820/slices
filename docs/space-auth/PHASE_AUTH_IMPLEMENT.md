@@ -28,10 +28,10 @@
 - `cloudflare-worker/test/auth.test.cjs`：11 条真实模块测试（D1/邮件为替身）；`test/harness.cjs` 更新一条 CORS 断言以纳入新头。
 
 ### 前端
-- `public/app/auth.js`：真实认证客户端；所有请求 `credentials:'include'` + `X-Earthonline-Auth:1`；不保存 token/验证码；logout 10s 超时区分 `offline`。
-- `public/app/identity.js`：新增 `enterUser()`（服务端验证成功后调用）、`demoteToGuest()`（恢复登录前游客记录，包括认领旧库的库名）、`isUser()`；本地身份记录**不是**服务端凭证。
-- `public/app/boot.js`：本地记录为 `local` 时先 `OLAuth.session()`；明确失效（no-session/expired/revoked）才 demote 到 guest；网络/5xx 阻断启动，不伪装成功。
-- `public/app/settings.js`：guest 登录入口 → 真实两步 Sheet；发码只进入第二步；验码后**再次读取服务端 session** 成功才 `enterUser()`；user 显示脱敏邮箱、退出入口；退出失败保持 user，成功后 demote + 停调度。
+- `public/app/core/auth.js`：真实认证客户端；所有请求 `credentials:'include'` + `X-Earthonline-Auth:1`；不保存 token/验证码；logout 10s 超时区分 `offline`。
+- `public/app/data/identity.js`：新增 `enterUser()`（服务端验证成功后调用）、`demoteToGuest()`（恢复登录前游客记录，包括认领旧库的库名）、`isUser()`；本地身份记录**不是**服务端凭证。
+- `public/app/startup/boot.js`：本地记录为 `local` 时先 `OLAuth.session()`；明确失效（no-session/expired/revoked）才 demote 到 guest；网络/5xx 阻断启动，不伪装成功。
+- `public/app/pages/settings.js`：guest 登录入口 → 真实两步 Sheet；发码只进入第二步；验码后**再次读取服务端 session** 成功才 `enterUser()`；user 显示脱敏邮箱、退出入口；退出失败保持 user，成功后 demote + 停调度。
 - `public/app/index.html`：在 `boot.js` 之前加载 `auth.js`。
 - `scripts/auth-flow.test.mjs`：10 条前端真实源码测试；`scripts/cloud-backup-space.test.mjs` 的两条渲染断言随登录入口实际化更新。
 
@@ -61,7 +61,7 @@
 ## 7. Phase Auth.2 增补（同源 API / Session 备份授权 / 用户命名空间）
 
 ### 已实现
-- **同源端点**：`public/app/auth.js` 与 `public/app/cloud-backup.js` 在 http(s) 页面默认使用 `location.origin + /api/*`；仅 `file://` 本地打开回退到开发 Worker。测试环境仍可用 `earthonline-auth-endpoint` / `earthonline-cloud-backup-endpoint` 覆盖。
+- **同源端点**：`public/app/core/auth.js` 与 `public/app/core/cloud-backup.js` 在 http(s) 页面默认使用 `location.origin + /api/*`；仅 `file://` 本地打开回退到开发 Worker。测试环境仍可用 `earthonline-auth-endpoint` / `earthonline-cloud-backup-endpoint` 覆盖。
 - **备份授权重划分**：`cloudflare-worker/src/index.js` 新增 `authorizeBackup()`：
   - 正常模式必须应用 Session；userId 只来自 `AUTH.requireSession()`。
   - `BACKUP_REQUIRE_ACCESS_JWT=true` 时额外要求 Access JWT（过渡加固），Access JWT **单独**永远不能访问用户备份。

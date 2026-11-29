@@ -11,7 +11,7 @@ import path from 'node:path';
 import vm from 'node:vm';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
-const src = fs.readFileSync(path.join(ROOT, 'public', 'app', 'core.js'), 'utf8');
+const src = fs.readFileSync(path.join(ROOT, 'public', 'app', 'core', 'core.js'), 'utf8');
 
 function extractFn(name) {
   const start = src.indexOf('function ' + name + '(){');

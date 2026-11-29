@@ -18,24 +18,24 @@ function dayRecord(key){
   r.plans = S.plans.filter(function(p){ return p.done && p.doneAt === key; }).map(function(p){ return p.title; });
   // 日志流：每条记录带 HH:MM（老数据没有时刻的排在后面，只显示类目）
   var entries = [];
-  done.forEach(function(t){ entries.push({ time:(t.doneTime && t.doneTime[t0]) || '', text:t.title, kind:'任务' }); });
-  S.plans.forEach(function(p){ if(p.done && p.doneAt === key) entries.push({ time:p.doneTime || '', text:p.title, kind:'计划' }); });
+  done.forEach(function(t){ entries.push({ time:(t.doneTime && t.doneTime[t0]) || '', text:t.title, kind:U('records.cat.task') }); });
+  S.plans.forEach(function(p){ if(p.done && p.doneAt === key) entries.push({ time:p.doneTime || '', text:p.title, kind:U('records.cat.plan') }); });
   r.workouts.forEach(function(w){
-    entries.push({ time:(w.start || '').slice(0,5) || w.time || '', text:'训练' + (w.minutes ? ' ' + w.minutes + ' 分钟' : '') + ((w.parts && w.parts.length) ? ' · ' + w.parts.join('/') : ''), kind:'训练' });
+    entries.push({ time:(w.start || '').slice(0,5) || w.time || '', text:U('records.cat.gym') + (w.minutes ? ' ' + U('records.fmt.minutes', { n:w.minutes }) : '') + ((w.parts && w.parts.length) ? U('records.sep') + w.parts.join('/') : ''), kind:U('records.cat.gym') });
   });
   r.studies.forEach(function(x){
-    entries.push({ time:x.time || '', text:'学习 ' + (x.minutes || 0) + ' 分钟' + (x.what ? ' · ' + x.what : ''), kind:'学习' });
+    entries.push({ time:x.time || '', text:U('records.cat.study') + ' ' + U('records.fmt.minutes', { n:(x.minutes || 0) }) + (x.what ? U('records.sep') + x.what : ''), kind:U('records.cat.study') });
   });
-  r.decs.forEach(function(dd){ entries.push({ time:hhmmFromTs(dd.ts), text:dd.title, kind:'定了' }); });
+  r.decs.forEach(function(dd){ entries.push({ time:hhmmFromTs(dd.ts), text:dd.title, kind:U('records.cat.decided') }); });
   S.itemLogs.forEach(function(l){
     if(l.date !== key) return;
-    entries.push({ time:l.time || '', kind:'重点',
+    entries.push({ time:l.time || '', kind:U('records.cat.focus'),
       text:focusLogText(l) +
         (itemWhat(l) ? ' · ' + itemWhat(l) : '') + (l.feel ? ' · ' + l.feel : '') });
   });
   S.flashes.forEach(function(f){
     if(f.date !== key || !(f.text || '').trim()) return;
-    entries.push({ time:f.time || '', kind:'灵光', text:f.text });
+    entries.push({ time:f.time || '', kind:U('records.cat.flash'), text:f.text });
   });
   entries.sort(function(a,b){ return (a.time || '99:99') < (b.time || '99:99') ? -1 : 1; });
   r.entries = entries;
@@ -59,24 +59,24 @@ var tlMonth = '全部';
 
 function recordSummary(r){
   var bits = [];
-  if(r.groups.length) bits.push('完成 ' + r.groups.length + ' 件');
-  if(r.plans && r.plans.length) bits.push('计划 ' + r.plans.join('、'));
+  if(r.groups.length) bits.push(U('records.sum.done', { n:r.groups.length }));
+  if(r.plans && r.plans.length) bits.push(U('records.cat.plan') + ' ' + r.plans.join('、'));
   var wm = sum(r.workouts.map(function(w){ return w.minutes || 0; }));
-  if(r.workouts.length) bits.push('训练 ' + (wm ? wm + ' 分钟' : r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).join('，')));
+  if(r.workouts.length) bits.push(U('records.cat.gym') + ' ' + (wm ? U('records.fmt.minutes', { n:wm }) : r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).join('，')));
   var sm = sum(r.studies.map(function(x){ return x.minutes || 0; }));
-  if(sm) bits.push('学习 ' + sm + ' 分钟');
+  if(sm) bits.push(U('records.cat.study') + ' ' + U('records.fmt.minutes', { n:sm }));
   var dayItems = S.itemLogs.filter(function(l){ return l.date === r.key; });
   if(dayItems.length){
     var allTime = dayItems.every(function(l){
       var owner = byId(S.settings.focusItems, l.itemId);
       return !owner || focusIsTime(owner);
     });
-    bits.push(allTime ? ('重点 ' + sum(dayItems.map(function(l){ return l.minutes || 0; })) + ' 分钟') : ('重点 ' + dayItems.length + ' 条'));
+    bits.push(allTime ? U('records.sum.focusMin', { n:sum(dayItems.map(function(l){ return l.minutes || 0; })) }) : U('records.sum.focusN', { n:dayItems.length }));
   }
   var fn = S.flashes.filter(function(f){ return f.date === r.key && (f.text || '').trim(); }).length;
-  if(fn) bits.push('灵光 ' + fn + ' 条');
-  if(r.note) bits.push('手账');
-  if(r.mark && r.mark.length) bits.push('标记 · ' + r.mark.map(function(it){ return penOf(it.penId).name; }).join('/'));
+  if(fn) bits.push(U('records.sum.flash', { n:fn }));
+  if(r.note) bits.push(U('records.label.note'));
+  if(r.mark && r.mark.length) bits.push(U('records.sum.mark', { list:r.mark.map(function(it){ return penOf(it.penId).name; }).join('/') }));
   return bits;
 }
 function renderTimeline(){
@@ -93,10 +93,10 @@ function renderTimeline(){
     if(months.indexOf(m) < 0) months.push(m);
   });
   months = months.slice(0, 6);
-  var opts = [{ v:'全部', t:'全部' }];
+  var opts = [{ v:'全部', t:U('records.filter.all') }];
   months.forEach(function(m){
     var y = m.slice(0,4), mm = +m.slice(5,7);
-    opts.push({ v:m, t: (y === String(new Date().getFullYear()) ? '' : y.slice(2) + '年') + mm + ' 月' });
+    opts.push({ v:m, t: (y === String(new Date().getFullYear()) ? '' : U('records.fmt.optYear', { y:y.slice(2) })) + U('records.fmt.optMonth', { m:mm }) });
   });
   if(opts.length > 2){
     opts.forEach(function(o){
@@ -124,36 +124,36 @@ function renderTimeline(){
     head.appendChild(el('div','tl-date', (d.getMonth()+1) + '.' + pad(d.getDate())));
     head.appendChild(el('div','tl-wd', weekdayCN(d)));
     var bits = recordSummary(r);
-    head.appendChild(el('div','tl-n', bits.length + ' 项'));
+    head.appendChild(el('div','tl-n', U('records.fmt.items', { n:bits.length })));
     head.addEventListener('click', function(){ openDayDetail(key); });
     item.appendChild(head);
 
     var card = el('div','tl-card');
     var rows = [];
     if(r.mark && r.mark.length){
-      rows.push(['那天', r.mark.map(function(it){ var p = penOf(it.penId); return (p.emoji ? p.emoji + ' ' : '') + p.name; }).join('、')]);
+      rows.push([U('records.label.thatDay'), r.mark.map(function(it){ var p = penOf(it.penId); return (p.emoji ? p.emoji + ' ' : '') + p.name; }).join('、')]);
     }
     if(r.groups.length){
-      rows.push(['做了', r.groups.slice(0, 6).join('、') + (r.groups.length > 6 ? ' 等 ' + r.groups.length + ' 件' : '')]);
+      rows.push([U('records.label.did'), r.groups.slice(0, 6).join('、') + (r.groups.length > 6 ? U('records.fmt.andMore', { n:r.groups.length }) : '')]);
     }
     if(r.plans && r.plans.length){
-      rows.push(['计划', r.plans.join('、')]);
+      rows.push([U('records.cat.plan'), r.plans.join('、')]);
     }
     if(r.workouts.length){
       var wm = sum(r.workouts.map(function(w){ return w.minutes || 0; }));
-      rows.push(['训练', (wm ? wm + ' 分钟 · ' : '') + r.workouts.map(function(w){ return (w.parts||[]).join('/') || '未记部位'; }).join('，')]);
+      rows.push([U('records.cat.gym'), (wm ? U('records.fmt.minutesDot', { n:wm }) : '') + r.workouts.map(function(w){ return (w.parts||[]).join('/') || U('records.label.noParts'); }).join('，')]);
     }
     if(sum(r.studies.map(function(x){ return x.minutes; }))){
-      rows.push(['学习', sum(r.studies.map(function(x){ return x.minutes; })) + ' 分钟' +
-        (r.studies.filter(function(x){ return x.what; }).length ? ' · ' + r.studies.filter(function(x){ return x.what; }).map(function(x){ return x.what; }).join('、') : '')]);
+      rows.push([U('records.cat.study'), U('records.fmt.minutes', { n:sum(r.studies.map(function(x){ return x.minutes; })) }) +
+        (r.studies.filter(function(x){ return x.what; }).length ? U('records.sep') + r.studies.filter(function(x){ return x.what; }).map(function(x){ return x.what; }).join('、') : '')]);
     }
     if(r.decs.length){
-      rows.push(['定了', r.decs[r.decs.length-1].title]);
+      rows.push([U('records.cat.decided'), r.decs[r.decs.length-1].title]);
     }
     if(r.note){
-      rows.push(['手账', r.note]);
+      rows.push([U('records.label.note'), r.note]);
     }
-    if(!rows.length) rows.push(['那天', '还没有内容']);
+    if(!rows.length) rows.push([U('records.label.thatDay'), U('records.empty.thatDay')]);
     if(r.entries && r.entries.length){
       // 日志流：每条记录带 HH:MM；老数据没时刻的用类目名代替
       r.entries.forEach(function(en){
@@ -162,7 +162,7 @@ function renderTimeline(){
         var v = el('div','tl-v');
         if(!en.time){
           var k = document.createElement('b');
-          k.textContent = en.kind + ' · ';
+          k.textContent = en.kind + U('records.sep');
           v.appendChild(k);
         }
         v.appendChild(document.createTextNode(en.text));
@@ -196,19 +196,19 @@ function renderTimeline(){
   });
 
   $('tlMore').style.display = dates.length > tlCount ? 'block' : 'none';
-  $('tlMore').textContent = '加载更早的记录（还有 ' + (dates.length - tlCount) + ' 天）';
+  $('tlMore').textContent = U('records.action.loadMoreN', { n:dates.length - tlCount });
 }
 
 /* ==================== 记录：月历 ==================== */
 var vy = new Date().getFullYear(), vm = new Date().getMonth();
 function penOf(id){
   for(var i=0;i<S.pens.length;i++) if(S.pens[i].id === id) return S.pens[i];
-  return { color:'#B6CBA8', emoji:'', name:'未命名' };
+  return { color:'#B6CBA8', emoji:'', name:U('records.pen.unnamed') };
 }
 /* 月历筛选：全部 / 待办 / 学习 / 健身 / 重点 / 手账 / 标记（标签已随插件删除） */
 var MFILS = [
-  ['all', '全部'], ['task', '待办'], ['study', '学习'], ['gym', '健身'],
-  ['item', '重点'], ['note', '手账'], ['mark', '标记']
+  ['all', U('records.filter.all')], ['task', U('records.filter.todo')], ['study', U('records.cat.study')], ['gym', U('records.filter.gym')],
+  ['item', U('records.cat.focus')], ['note', U('records.label.note')], ['mark', U('records.label.mark')]
 ];
 var mFil = 'all';
 /* 某天在当前筛选下的记录条数（决定那天的深浅；0 = 不算记录过） */
@@ -251,8 +251,8 @@ function renderMonth(animate){
     if(markItems(k0).length) marked++;
     if(monthDayCount(k0) > 0) recorded++;
   }
-  $('calTitle').textContent = vy + ' 年 ' + (vm+1) + ' 月';
-  $('calMeta').textContent = recorded ? ('记录了 ' + recorded + ' 天') : '这个月还是空白的';
+  $('calTitle').textContent = U('records.fmt.calTitle', { y:vy, m:vm+1 });
+  $('calMeta').textContent = recorded ? U('records.fmt.recordedDays', { n:recorded }) : U('records.empty.monthBlank');
 
   var g = $('grid');
   g.innerHTML = '';
@@ -309,7 +309,7 @@ function renderMonth(animate){
 
   var mb = $('monthStats');
   mb.innerHTML = '';
-  [['标记', marked + ' 天'], ['完成', doneTasks + ' 次'], ['训练', trainMin + ' 分钟']].forEach(function(pair){
+  [[U('records.label.mark'), U('records.fmt.days', { n:marked })], [U('records.label.done'), U('records.fmt.times', { n:doneTasks })], [U('records.cat.gym'), U('records.fmt.minutes', { n:trainMin })]].forEach(function(pair){
     var c = el('div','gym-stat');
     c.appendChild(el('div','l', pair[0]));
     var v = el('div','v', pair[1].split(' ')[0]);
@@ -345,7 +345,7 @@ function renderHeat(mkey){
     var card = el('div','heat-card');
     var hd = el('div','heat-h');
     hd.appendChild(el('b','heat-n', cat.name));
-    hd.appendChild(el('span','heat-v', filled ? (total + ' ' + cat.unit + ' · ' + filled + ' 天') : '还没有'));
+    hd.appendChild(el('span','heat-v', filled ? (total + ' ' + cat.unit + U('records.sep') + U('records.fmt.days', { n:filled })) : U('records.empty.none')));
     card.appendChild(hd);
 
     var grid = el('div','heat');
@@ -389,33 +389,33 @@ function openDayDetail(key, opts){
     : markItems(key).map(function(it){ return { penId: it.penId, size: it.size || 2 }; });
   var noteVal = (opts && opts.note != null) ? opts.note : (S.notes[key] || '');
 
-  var html = '<div class="shd"><div class="shd-t">' + (d.getMonth()+1) + ' 月 ' + d.getDate() + ' 日 · ' + weekdayCN(d) + '</div>' +
-    '<div class="shd-s">' + (isToday ? '今天。' : '可以补标记，也可以看看那天做了什么。') + '</div></div>' +
-    '<div class="field"><div class="field-l">这一天的标记（点一下加入/取消，长按可改）</div><div class="marklist chips" id="ddPens" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px"></div></div>' +
-    '<div class="field"><div class="field-l">一句话</div><textarea class="ta" id="ddNote" style="min-height:74px" placeholder="那天过得怎么样">' + esc(noteVal) + '</textarea></div>';
+  var html = '<div class="shd"><div class="shd-t">' + UH('records.fmt.sheetTitle', { m:d.getMonth()+1, d:d.getDate(), wd:weekdayCN(d) }) + '</div>' +
+    '<div class="shd-s">' + (isToday ? UH('records.hint.today') : UH('records.hint.dayDetail')) + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('records.field.marks') + '</div><div class="marklist chips" id="ddPens" style="overflow-x:auto;flex-wrap:nowrap;padding-bottom:4px"></div></div>' +
+    '<div class="field"><div class="field-l">' + UH('records.field.oneLine') + '</div><textarea class="ta" id="ddNote" style="min-height:74px" placeholder="' + UH('records.placeholder.note') + '">' + esc(noteVal) + '</textarea></div>';
 
   var rows = [];
-  if(r.groups.length) rows.push(['完成', r.groups.join('、')]);
+  if(r.groups.length) rows.push([U('records.label.done'), r.groups.join('、')]);
   if(r.workouts.length){
     var wm = sum(r.workouts.map(function(w){ return w.minutes||0; }));
-    rows.push(['训练', (wm ? wm + ' 分钟' : '未记时长') + (r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).filter(Boolean).length ? ' · ' + r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).filter(Boolean).join('，') : '')]);
+    rows.push([U('records.cat.gym'), (wm ? U('records.fmt.minutes', { n:wm }) : U('records.label.noDuration')) + (r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).filter(Boolean).length ? U('records.sep') + r.workouts.map(function(w){ return (w.parts||[]).join('/'); }).filter(Boolean).join('，') : '')]);
   }
-  if(sum(r.studies.map(function(x){ return x.minutes; }))) rows.push(['学习', sum(r.studies.map(function(x){ return x.minutes; })) + ' 分钟']);
+  if(sum(r.studies.map(function(x){ return x.minutes; }))) rows.push([U('records.cat.study'), U('records.fmt.minutes', { n:sum(r.studies.map(function(x){ return x.minutes; })) })]);
   var dayItems = S.itemLogs.filter(function(l){ return l.date === key; });
   if(dayItems.length){
-    rows.push(['重点', dayItems.map(function(l){
+    rows.push([U('records.cat.focus'), dayItems.map(function(l){
       return focusLogText(l) + (itemWhat(l) ? ' · ' + itemWhat(l) : '');
     }).join('；')]);
   }
   var dayFl = S.flashes.filter(function(f){ return f.date === key && (f.text || '').trim(); });
-  if(dayFl.length) rows.push(['灵光', dayFl.map(function(f){ return f.text; }).join('；')]);
-  if(r.decs.length) rows.push(['当时定了', r.decs.map(function(x){ return x.title; }).join('；')]);
+  if(dayFl.length) rows.push([U('records.cat.flash'), dayFl.map(function(f){ return f.text; }).join('；')]);
+  if(r.decs.length) rows.push([U('records.label.decidedThen'), r.decs.map(function(x){ return x.title; }).join('；')]);
 
   if(rows.length){
-    html += '<div class="field"><div class="field-l">那天做了什么</div><div class="card plain" style="padding:2px 13px" id="ddRows"></div></div>';
+    html += '<div class="field"><div class="field-l">' + UH('records.field.dayWhat') + '</div><div class="card plain" style="padding:2px 13px" id="ddRows"></div></div>';
   }
-  html += '<div class="acts">' + (sel.length ? '<button class="btn d fx" id="ddClear">擦掉标记</button>' : '') +
-    '<button class="btn g" id="ddNo">关闭</button><button class="btn p" id="ddOk">保存</button></div>';
+  html += '<div class="acts">' + (sel.length ? '<button class="btn d fx" id="ddClear">' + UH('records.action.clearMarks') + '</button>' : '') +
+    '<button class="btn g" id="ddNo">' + UH('common.action.close') + '</button><button class="btn p" id="ddOk">' + UH('records.action.save') + '</button></div>';
 
   var body = openSheet(html);
   if(rows.length){
@@ -447,7 +447,7 @@ function openDayDetail(key, opts){
       b.style.alignItems = 'center';
       b.style.gap = '6px';
       b.innerHTML = '<span style="width:14px;height:14px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:8px;background:' +
-        rgba(p.color,.6) + '">' + esc(p.emoji || '') + '</span>' + esc(p.name || '未命名');
+        rgba(p.color,.6) + '">' + esc(p.emoji || '') + '</span>' + esc(p.name || UH('records.pen.unnamed'));
 
       /* 长按 550ms 进入编辑；长按触发后松开不再触发「加入/取消」 */
       var pressTimer = null, longFired = false;
@@ -527,7 +527,7 @@ function focusItemLogs(it){
   S.itemLogs.forEach(function(l){
     if(l.itemId !== it.id) return;
     out.push({ date: l.date, time: l.time || '', value: focusLogAmount(l, it),
-      title: itemWhat(l) || '记了一次', sub: l.feel || '', ref: l, kind: 'item' });
+      title: itemWhat(l) || U('records.item.defaultTitle'), sub: l.feel || '', ref: l, kind: 'item' });
   });
   return out.sort(function(a, b){ return (a.date + a.time) < (b.date + b.time) ? 1 : -1; });
 }
@@ -537,7 +537,7 @@ function renderProject(){
   var cur = $('itemCur');
   if(cur){
     cur.innerHTML = '';
-    cur.appendChild(el('span','ic-n', it ? it.text : '还没有项目'));
+    cur.appendChild(el('span','ic-n', it ? it.text : U('records.empty.noItems')));
     cur.appendChild(el('span','ic-a',U('records.action.toggle')));
   }
   var hint = $('itemHint');
@@ -549,10 +549,10 @@ function renderProject(){
   st.innerHTML = '';
   card.innerHTML = '';
   listEl.innerHTML = '';
-  if(listT) listT.textContent = '最近';
+  if(listT) listT.textContent = U('records.section.recent');
 
   if(!it){
-    if(hint) hint.textContent = '还没有项目。去设置 → 今日重点加一条，这里会自动跟着出现。';
+    if(hint) hint.textContent = U('records.empty.noItemsHint');
     return;
   }
   var kind = focusItemKind(it);
@@ -565,7 +565,7 @@ function renderProject(){
     if(r.date >= w0) weekV += r.value;
     if(r.date >= l0){ twoV += r.value; twoN++; }
   });
-  [['今天', todayV], ['最近 7 天', weekV], ['近两周', twoV]].forEach(function(p){
+  [[U('common.time.today'), todayV], [U('records.stat.last7'), weekV], [U('records.filter.recent2w'), twoV]].forEach(function(p){
     var c = el('div','gym-stat');
     c.appendChild(el('div','l', p[0]));
     var v = el('div','v', String(p[1]));
@@ -592,12 +592,12 @@ function renderProject(){
   });
   card.appendChild(chartEl);
   card.appendChild(xEl);
-  var cs = el('div', null, '近两周 ' + twoN + ' 次 · 合计 ' + twoV + ' ' + unit);
+  var cs = el('div', null, U('records.fmt.twoWeekSum', { n:twoN, t:twoV, unit:unit }));
   cs.style.cssText = 'font-size:11px;color:var(--ink3);margin-top:9px';
   card.appendChild(cs);
 
   // 记录列表
-  if(listT) listT.textContent = '最近' + it.text;
+  if(listT) listT.textContent = U('records.section.recent') + it.text;
   var recent = logs.filter(function(r){ return r.date >= l0; });
   if(!recent.length){
     listEl.appendChild(el('div','empty',U('records.empty.recent')));
@@ -622,26 +622,26 @@ function renderProject(){
     });
     listEl.appendChild(cardEl);
   }
-  if(hint) hint.textContent = '点记录可以改或删';
+  if(hint) hint.textContent = U('records.hint.itemEdit');
 }
 
 function openItemPicker(){
   var items = S.settings.focusItems || [];
-  var html = '<div class="shd"><div class="shd-t">看哪个项目</div>' +
-    '<div class="shd-s">列表跟着「今日重点」走，在设置里增删改。</div></div>';
+  var html = '<div class="shd"><div class="shd-t">' + UH('records.title.itemPicker') + '</div>' +
+    '<div class="shd-s">' + UH('records.hint.itemPicker') + '</div></div>';
   if(!items.length){
-    html += '<div class="empty">还没有项目。去设置 → 今日重点加一条。</div>';
+    html += '<div class="empty">' + UH('records.empty.noItemsPicker') + '</div>';
   }else{
     html += '<div class="card" style="margin-bottom:14px">';
     items.forEach(function(it){
       html += '<div class="row" data-id="' + it.id + '">' +
         '<div class="row-main"><div class="row-t">' + esc(it.text) + '</div>' +
-        '<div class="row-s">' + (focusHasGoal(it) ? focusGoalText(it) : '不设目标') + '</div></div>' +
-        '<div class="row-a">' + (it.id === itemSel ? '正在看' : '') + '</div></div>';
+        '<div class="row-s">' + (focusHasGoal(it) ? focusGoalText(it) : UH('records.item.noGoal')) + '</div></div>' +
+        '<div class="row-a">' + (it.id === itemSel ? UH('records.item.viewing') : '') + '</div></div>';
     });
     html += '</div>';
   }
-  html += '<div class="acts"><button class="btn g" id="ipNo">关掉</button></div>';
+  html += '<div class="acts"><button class="btn g" id="ipNo">' + UH('records.action.dismiss') + '</button></div>';
   var body = openSheet(html);
   body.querySelector('#ipNo').addEventListener('click', closeSheet);
   body.querySelectorAll('.row[data-id]').forEach(function(r){

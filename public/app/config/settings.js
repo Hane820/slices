@@ -132,4 +132,68 @@
     'settings.cloud.user.backupNow': '立即备份',
     'settings.cloud.user.note': '云端备份用于数据保护和跨设备恢复，不提供实时双向同步；只保存最新一份备份。',
   });
+
+  /* ===== 英文语义 key · 设置页（第五批迁移：普通设置区，身份/云备份区冻结不动） ===== */
+  T.register('settings', {
+    /* 通用动作 */
+    'settings.action.save': '保存',
+    'settings.action.delete': '删除',
+    'settings.label.name': '名字',
+    /* 凌晨几点算新的一天 */
+    'settings.daycut.value': '凌晨 {h}:00',
+    'settings.daycut.ask': '几点算新的一天（0-6 点）',
+    /* 数字输入弹层骨架（askNumber 仅一处调用） */
+    'settings.modal.rangeSub': '{a} 到 {b} 之间',
+    /* 清空全部数据（本地数据管理） */
+    'settings.confirm.clearAllTitle': '清空全部数据？',
+    'settings.confirm.clearAllBody': '所有待办、标记、记录、训练都会消失，而且找不回来。',
+    /* 标记编辑 */
+    'settings.pen.editTitle': '改这个标记',
+    'settings.pen.newTitle': '新建一个标记',
+    'settings.pen.hint': '挑个颜色、起个名字，月历上就会用它画一条色道。',
+    'settings.pen.colorLabel': '颜色',
+    'settings.pen.phName': '比如「有点累」',
+    'settings.confirm.deletePenTitle': '删掉这个标记？',
+    'settings.confirm.deletePenBody': '用过它的日期会变回空白。',
+    /* 重点编辑 */
+    'settings.focus.newTitle': '加一条重点',
+    'settings.focus.editTitle': '改这条重点',
+    'settings.focus.hint': '点首页这张卡记一次：计时类填分钟，计数类点一下 +1。',
+    'settings.focus.phName': '喝水 / 拉伸 / 背单词',
+    'settings.focus.modeLabel': '输入方式',
+    'settings.focus.modeMulti': '多选',
+    'settings.focus.modeText': '自填',
+    'settings.focus.goalLabel': '每天目标',
+    'settings.focus.phUnit': '单位',
+    'settings.focus.noGoal': '不设目标',
+    'settings.focus.delItem': '删除此条目',
+    'settings.focus.optLabel': '选项（至少 1 个，点一下删掉）',
+    'settings.focus.phOption': '加一个选项，比如 跑步',
+    'settings.focus.fieldLabel': '字段名',
+    'settings.focus.phField': '比如 学了什么',
+    'settings.focus.phHintLabel': '占位提示',
+    'settings.focus.phHint': '输入框里的灰色提示，比如 高数 / 单词…',
+    'settings.focus.confirmSwitchTitle': '切换输入方式？',
+    'settings.focus.confirmSwitchBody': '会清掉已填的{what}。',
+    'settings.focus.wordOption': '选项',
+    'settings.focus.wordField': '字段设置',
+    'settings.focus.confirmSwitchOk': '确定切换',
+    'settings.focus.confirmDeleteTitle': '删除这条重点？',
+    'settings.focus.confirmDeleteBody': '删除「{name}」？此操作不可撤销。',
+    'settings.focus.confirmDeleteOk': '确认删除',
+    /* 决策情况编辑 */
+    'settings.scene.newTitle': '新建一个情况',
+    'settings.scene.editTitle': '编辑情况',
+    'settings.scene.hintNew': '会出现在决策页「你现在是什么情况」里，建议库里也能绑到它。',
+    'settings.scene.hintSys': '系统自带：不能删，可以改名或停用。',
+    'settings.scene.hintCustom': '自己加的情况，可以改、删、调顺序。',
+    'settings.scene.nameLabel': '名称',
+    'settings.scene.phName': '比如：等项目',
+    'settings.scene.descLabel': '一句话说明（可空）',
+    'settings.scene.phDesc': '卡片下方的小字',
+    'settings.scene.showLabel': '在决策页显示',
+    'settings.scene.showHint': '停用只是不出现，绑定的建议和记录都在',
+    'settings.confirm.deleteSceneTitle': '删除「{name}」？',
+    'settings.confirm.deleteSceneBody': '只删这个情况本身：过去的决策记录和绑定的建议都不受影响。',
+  });
 })();

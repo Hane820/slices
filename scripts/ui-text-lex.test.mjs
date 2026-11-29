@@ -149,11 +149,41 @@ test('场景11：混合语法文件扫描到文件末尾（token 覆盖全部行
   assert.deepEqual(keys, ['a.b', 'c.d', 'e.f']);
 });
 
-test('场景12（集成）：真实 core.js 全文——所有 UH 调用可被识别', () => {
-  const core = readFileSync(new URL('../public/app/core.js', import.meta.url), 'utf8');
+test('场景12（集成）：真实 core.js 全文——UH 调用逐一可识别且 key 集合精确匹配', () => {
+  const core = readFileSync(new URL('../public/app/core/core.js', import.meta.url), 'utf8');
   const calls = extractCalls(core);
   const uhCalls = calls.filter((c) => c.fn === 'UH');
-  // 当前 core.js 实际 UH 调用共 11 处（1015-1140 行），修复前识别为 0
-  assert.equal(uhCalls.length, 11);
-  assert.ok(uhCalls.every((c) => c.key.startsWith('common.')));
+  // core.js 全部 56 处 UH 调用的 key 清单（按出现顺序，含重复）：
+  // 时间/日期选择器 11 + 记录弹层 6（B2-f-2）+ 配置导入面板 11（B2-f-3）
+  // + PDF 月历/热力图/统计/时间轴/报告/面板 28（B2-f-5）
+  const EXPECTED_UH_KEYS = [
+    'common.picker.timeTitle', 'common.time.hour', 'common.time.minute',
+    'common.action.clear', 'common.action.cancel', 'common.action.confirm',
+    'common.picker.dateTitle', 'common.time.today',
+    'common.action.clear', 'common.action.cancel', 'common.action.confirm',
+    'core.logsheet.date', 'core.logsheet.time',
+    'core.logsheet.oneHour', 'core.fmt.min', 'common.action.delete', 'common.action.cancel',
+    'settings.data.importConfig.title', 'common.action.cancel', 'core.import.confirmBtn',
+    'core.import.noEffectHint', 'core.import.conflictSection',
+    'core.import.localLabel', 'core.import.incomingLabel',
+    'core.import.keepLocal', 'core.import.useIncoming',
+    'core.import.conflictFoot', 'core.import.nothingToDoHint',
+    'core.picker.monthTitle', 'core.heat.totalPrefix', 'core.heat.daysSuffix',
+    'records.legend.less', 'records.legend.more',
+    'core.pdf.statsTitle', 'core.pdf.tidePrefix', 'core.pdf.noMarks',
+    'core.pdf.dateMD', 'core.pdf.dayEmpty',
+    'core.pdf.reportTitle', 'core.pdf.subRecDays', 'core.pdf.dateMD',
+    'core.pdf.sectionCalendar', 'core.pdf.sectionHeatmap', 'core.pdf.sectionDays',
+    'core.pdf.emptyText', 'core.pdf.foot',
+    'settings.data.exportPdf.title', 'core.pdf.panelDesc',
+    'core.pdf.fromLabel', 'core.pdf.toLabel', 'core.pdf.includeLabel',
+    'core.pdf.optCalendar', 'core.pdf.optDays', 'core.pdf.optStats',
+    'common.action.cancel', 'core.pdf.makeBtn',
+  ];
+  // 集合精确匹配：数量、顺序、key 本身任何一个对不上都会失败——
+  // 新增/删除 UH、换成未注册或不存在的 key（即使前缀合法）都会被拦下
+  assert.deepEqual(
+    uhCalls.map((c) => c.key),
+    EXPECTED_UH_KEYS
+  );
 });

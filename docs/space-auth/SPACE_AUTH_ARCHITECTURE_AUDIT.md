@@ -11,7 +11,7 @@
 | 结论 | 事实依据 |
 |---|---|
 | 应用**没有任何账号体系**，也没有服务端用户表 | 全仓无 `login/signup/user` 业务实现；Worker 只做备份（`cloudflare-worker/src/index.js:1-32`） |
-| 现有「身份」只是**本地数据空间选择**，且存在 **sessionStorage** 里 | `public/app/identity.js:27,31-49,54` |
+| 现有「身份」只是**本地数据空间选择**，且存在 **sessionStorage** 里 | `public/app/data/identity.js:27,31-49,54` |
 | 「正式空间」= 单库 `earthonline`，与游客库 `earthonline-guest` 并列 | `identity.js:28-29`、`db.js:26-37` |
 | 云端备份是**单租户单对象**，所有用户共用一份 key | `index.js:27,31-32`（`BACKUP_KEY` / `V2_POINTER_KEY` 为常量） |
 | 云端认证用 **Cloudflare Access**，不是终端用户身份 | `index.js:117-197`；`README` 明确要求 Access JWT |
@@ -38,7 +38,7 @@
 
 ### 2.1 唯一权威来源
 
-`public/app/identity.js`（78 行）定义 `OLIdentity`，语义是「这次页面加载用哪个本地库」：
+`public/app/data/identity.js`（78 行）定义 `OLIdentity`，语义是「这次页面加载用哪个本地库」：
 
 | 函数 | 行为 | 位置 |
 |---|---|---|
@@ -79,7 +79,7 @@ startBoot():
 
 ### 2.4 游客库初始化与清空
 
-`public/app/guest.js`：
+`public/app/core/guest.js`：
 
 - `prepare()`（`:105-132`）：`meta.schemaVersion` 存在 → 直接返回；不存在但六表有数据 → `incomplete-guest-db`（不覆盖）；否则 `defaults()` → `OLMigrate.buildRows()` → **单事务**写六表 + `schemaVersion` + `migration.status='done'`。
 - `clear()`（`:135-171`）：先 `OLDB.close()`，再 `indexedDB.deleteDatabase('earthonline-guest')`，只清 `earthonline-guest-backup-*` 快照键。
@@ -343,9 +343,9 @@ V2_OBJECT_PREFIX= 'earthonline/backups/'
 
 **尚未实施。** 截至本节写入时：
 
-- `public/app/identity.js` 仍是 sessionStorage 版本，`mode()` 仍返回 `'local'` / `'guest'`，`dbName()` 只有两个取值。
-- `public/app/boot.js` 仍按「guest / 非 guest」二分启动，没有旧数据探测、没有阻断页。
-- `public/app/db.js` 仍把非 `earthonline-guest` 的库名一律回落 `earthonline`。
+- `public/app/data/identity.js` 仍是 sessionStorage 版本，`mode()` 仍返回 `'local'` / `'guest'`，`dbName()` 只有两个取值。
+- `public/app/startup/boot.js` 仍按「guest / 非 guest」二分启动，没有旧数据探测、没有阻断页。
+- `public/app/data/db.js` 仍把非 `earthonline-guest` 的库名一律回落 `earthonline`。
 - 没有 D1、没有会话、没有 R2 前缀隔离、没有迁移状态机、没有空间卡片 UI。
 
 也就是说：**文档已收敛为两态，代码仍是审计时的单用户 + 本地开关状态**。审计结论（§0–§9）在代码层面仍然成立。

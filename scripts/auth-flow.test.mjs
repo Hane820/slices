@@ -11,10 +11,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const APP = path.join(ROOT, 'public', 'app');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
-const IDENTITY_SRC = read('identity.js');
-const AUTH_SRC = read('auth.js');
-const SETTINGS_SRC = read('settings.js');
-const BOOT_SRC = read('boot.js');
+const IDENTITY_SRC = read('data/identity.js');
+const AUTH_SRC = read('core/auth.js');
+const SETTINGS_SRC = read('pages/settings.js');
+const BOOT_SRC = read('startup/boot.js');
 
 /* settings.js 的 Auth 文案已迁入文案中心（U()）；测试桩从真实配置加载 U，
    不手写中文映射——断言仍对准实际显示值，文案改动也不需要改测试桩。 */
@@ -99,7 +99,7 @@ test('同源端点：http(s) 页面请求 /api/*，不再依赖跨站 workers.de
 });
 
 test('静态：cloud-backup 同样优先同源 origin，dev 回退仅用于 file://', () => {
-  const cb = read('cloud-backup.js');
+  const cb = read('core/cloud-backup.js');
   assert.match(cb, /location\.origin/);
   assert.match(cb, /earthonline-backup\.1317746169\.workers\.dev/);
   assert.equal(/Cf-Access-Jwt-Assertion/.test(cb), false);
@@ -131,7 +131,7 @@ test('auth.js：网络中断返回明确错误，不伪装成功', async () => {
 });
 
 test('静态：cloud-backup 只在明确 Session 失效时降级，不靠 401/403 状态码', () => {
-  const cb = read('cloud-backup.js');
+  const cb = read('core/cloud-backup.js');
   assert.match(cb, /err\.authClass = classifyAuthFailure/);
   assert.match(cb, /cls === 'session-invalid'\) handleAuthFailure/);
   assert.match(cb, /OLAuth\.markSessionInvalid/);

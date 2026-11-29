@@ -18,8 +18,8 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const APP = path.join(ROOT, 'public', 'app');
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
 
-const IDENTITY_SRC = read('identity.js');
-const GUEST_SRC = read('guest.js');
+const IDENTITY_SRC = read('data/identity.js');
+const GUEST_SRC = read('core/guest.js');
 
 function makeStorage(init) {
   const map = new Map(Object.entries(init || {}));
@@ -280,7 +280,7 @@ function makeDomStub() {
 
 test('契约：真实 defaults() + 真实 buildRows() 能建出六张表的行', () => {
   const ctx = vm.createContext(makeDomStub());
-  for (const f of ['presets.js', 'identity.js', 'migrate.js', 'core.js']) {
+  for (const f of ['data/presets.js', 'data/identity.js', 'data/migrate.js', 'core/core.js']) {
     vm.runInContext(read(f), ctx, { filename: f });
   }
   const r = vm.runInContext(`(function(){
@@ -314,19 +314,19 @@ test('静态：guest.js 不含任何网络调用', () => {
 });
 
 test('静态：db.js 通过身份模块取库名，且只认两个库名', () => {
-  const db = read('db.js');
+  const db = read('data/db.js');
   assert.match(db, /OLIdentity\.dbName\(\)/);
   assert.match(db, /earthonline-guest/);
 });
 
 test('静态：cloud-backup 的四个真实出口都挂了游客门禁', () => {
-  const src = read('cloud-backup.js');
+  const src = read('core/cloud-backup.js');
   const calls = src.match(/if\(guestBlocked\(\)\)/g) || [];
   assert.ok(calls.length >= 4, 'init/markDirty/backupNow/refreshStatus 都要有门禁，实际 ' + calls.length);
 });
 
 test('静态：boot.js 游客分支不回退 legacy，也不调用迁移', () => {
-  const boot = read('boot.js');
+  const boot = read('startup/boot.js');
   const guestFn = boot.slice(boot.indexOf('function bootGuest()'), boot.indexOf('function bootFormal('));
   assert.ok(guestFn.length > 0);
   assert.equal(/bootLegacy\(\)/.test(guestFn), false);

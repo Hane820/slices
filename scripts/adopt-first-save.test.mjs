@@ -13,24 +13,24 @@ import vm from 'node:vm';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { createRequire } from 'node:module';
 
-/* 项目 package.json 是 "type": "module"，vendor/dexie.min.js 的 UMD 走 globalThis 分支。
+/* 项目 package.json 是 "type": "module"，data/vendor/dexie.min.js 的 UMD 走 globalThis 分支。
    在 Node realm 加载一次（与 fake-indexeddb 同 realm，避免跨 vm 的 Promise 挂起），
    再把构造器注入应用全局。Dexie 版本因此与页面实际加载的文件完全一致。 */
 const ROOT = path.resolve(import.meta.dirname, '..');
 const APP = path.join(ROOT, 'public', 'app');
 const requireCjs = createRequire(path.join(ROOT, 'package.json'));
-requireCjs('./public/app/vendor/dexie.min.js');
+requireCjs('./public/app/data/vendor/dexie.min.js');
 const DEXIE = globalThis.Dexie;
 assert.equal(typeof DEXIE, 'function', 'Dexie 加载失败');
 
 const read = (f) => fs.readFileSync(path.join(APP, f), 'utf8');
 const SRC = {
-  identity: read('identity.js'),
-  startup: read('startup.js'),
-  db: read('db.js'),
-  migrate: read('migrate.js'),
-  guest: read('guest.js'),
-  write: read('write.js')
+  identity: read('data/identity.js'),
+  startup: read('data/startup.js'),
+  db: read('data/db.js'),
+  migrate: read('data/migrate.js'),
+  guest: read('core/guest.js'),
+  write: read('persistence/write.js')
 };
 
 function storage(init) {
@@ -229,7 +229,7 @@ test('链路：认领后 writer 行缺失也能被 acquireWriter 首建（不依
  * 同一手法）→ 首次 OLWrite.commit → 关连接重开读回，250 条必须原样保留。
  * 说明：测试沙盒不加载完整 core.js（其依赖大量 DOM/渲染全局），因此 normalize
  * 以「真实源码 + 桩」方式执行——是现有架构下最接近生产启动流程的隔离方案。 */
-const CORE_SRC = fs.readFileSync(path.join(APP, 'core.js'), 'utf8');
+const CORE_SRC = fs.readFileSync(path.join(APP, 'core/core.js'), 'utf8');
 
 function extractBalanced(name) {
   const start = CORE_SRC.indexOf('function ' + name + '(');

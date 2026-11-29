@@ -180,13 +180,13 @@ export function collectResults(tomlText, migrations, frontend) {
   {
     add(frontend.authJsExists ? 'PASS' : 'BLOCKED', '前端 auth.js',
       frontend.authJsExists ? '存在' : '缺失（登录客户端不可用）',
-      frontend.authJsExists ? '' : '恢复 public/app/auth.js');
+      frontend.authJsExists ? '' : '恢复 public/app/core/auth.js');
     const cbText = frontend.cloudBackupText;
     const sameOriginDefault = !!cbText && cbText.includes('location.origin');
     add(sameOriginDefault ? 'PASS' : 'WARN', '前端同源端点',
       sameOriginDefault ? 'cloud-backup.js 默认 location.origin + /api/*（file:// 才回退 dev Worker）'
         : 'cloud-backup.js 未按同源默认端点实现',
-      sameOriginDefault ? '' : '核对 public/app/cloud-backup.js defaultEndpoint()');
+      sameOriginDefault ? '' : '核对 public/app/core/cloud-backup.js defaultEndpoint()');
   }
 
   /* ---- 7. Secrets（只提示，不读值） ---- */
@@ -225,8 +225,8 @@ if (isMain) {
     const files = readdirSync(MIGRATIONS).filter(f => f.endsWith('.sql')).sort();
     migrations = { dirMissing: false, sqlFiles: files.map(f => readFileSync(join(MIGRATIONS, f), 'utf8')) };
   }
-  const authJs = join(ROOT, 'public', 'app', 'auth.js');
-  const cloudJs = join(ROOT, 'public', 'app', 'cloud-backup.js');
+  const authJs = join(ROOT, 'public', 'app', 'core', 'auth.js');
+  const cloudJs = join(ROOT, 'public', 'app', 'core', 'cloud-backup.js');
   const frontend = {
     authJsExists: existsSync(authJs),
     cloudBackupText: existsSync(cloudJs) ? readFileSync(cloudJs, 'utf8') : null,

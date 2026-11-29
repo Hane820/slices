@@ -35,8 +35,8 @@ function dietHm(ts){
 function dietDur(ms){
   var min = Math.round(ms / 60000);
   var h = Math.floor(min / 60), mm = min % 60;
-  if(h <= 0) return mm + '分钟';
-  return h + '小时' + pad(mm) + '分';
+  if(h <= 0) return U('diet.dur.min', { n: mm });
+  return U('diet.dur.hourMin', { h: h, m: pad(mm) });
 }
 /* 业务日期 + HH:MM → 实际时间戳。resetHour 之前的钟点归属下一个日历日，
    与 bizDate() 的归属规则互为逆运算；跨午夜不出现负数或错日。 */
@@ -202,15 +202,15 @@ function dietStats7(){
 function dietFoodsText(rec){
   return (rec.foods || []).map(function(f){
     return esc(f.name) + (f.portion ? '<span class="diet-pt">' + esc(f.portion) + '</span>' : '');
-  }).join('、') || '<span class="diet-none">没填食物</span>';
+  }).join('、') || '<span class="diet-none">' + UH('diet.empty.noFood') + '</span>';
 }
 function dietSummaryLine(s){
-  if(s.invalidCount > 0) return '<span class="diet-warn">' + s.invalidCount + ' 条记录时间无效，未计入时间统计</span>';
-  if(!s.records.length) return '这天没有进食记录';
-  var out = '第一顿 ' + dietHm(s.first.ts) + ' · 最后一顿 ' + dietHm(s.last.ts) + ' · 进食窗口 ' +
-    (s.windowMs !== null ? dietDur(s.windowMs) : '—（只有一餐）');
+  if(s.invalidCount > 0) return '<span class="diet-warn">' + UH('diet.warn.invalidCount', { n: s.invalidCount }) + '</span>';
+  if(!s.records.length) return UH('diet.empty.noRecords');
+  var out = UH('diet.sum.line', { a: dietHm(s.first.ts), b: dietHm(s.last.ts),
+    c: (s.windowMs !== null ? dietDur(s.windowMs) : UH('diet.sum.oneMeal')) });
   if(s.gaps.length){
-    out += '<br>间隔 ' + s.gaps.map(function(g){ return dietDur(g.ms); }).join(' / ');
+    out += '<br>' + UH('diet.sum.gaps', { list: s.gaps.map(function(g){ return dietDur(g.ms); }).join(' / ') });
   }
   return out;
 }
@@ -228,35 +228,35 @@ function renderDiet(){
   var ov = el('div', 'card plain diet-ov');
   ov.innerHTML =
     '<div class="diet-ov-grid">' +
-      '<div><div class="diet-k">第一顿</div><div class="diet-v">' + (tsum.first ? dietHm(tsum.first.ts) : '—') + '</div></div>' +
-      '<div><div class="diet-k">最后一顿</div><div class="diet-v">' + (tsum.last ? dietHm(tsum.last.ts) : '—') + '</div></div>' +
-      '<div><div class="diet-k">进食窗口</div><div class="diet-v">' + (tsum.windowMs !== null ? dietDur(tsum.windowMs) : '—') + '</div></div>' +
+      '<div><div class="diet-k">' + UH('diet.k.first') + '</div><div class="diet-v">' + (tsum.first ? dietHm(tsum.first.ts) : '—') + '</div></div>' +
+      '<div><div class="diet-k">' + UH('diet.k.last') + '</div><div class="diet-v">' + (tsum.last ? dietHm(tsum.last.ts) : '—') + '</div></div>' +
+      '<div><div class="diet-k">' + UH('diet.k.window') + '</div><div class="diet-v">' + (tsum.windowMs !== null ? dietDur(tsum.windowMs) : '—') + '</div></div>' +
     '</div>' +
     (tsum.sinceLastMs !== null
-      ? '<div class="diet-live">距上一顿约 ' + dietDur(tsum.sinceLastMs) + '（实时估算，吃过下一顿才会确认完整间隔）</div>'
+      ? '<div class="diet-live">' + UH('diet.live.sinceLast', { d: dietDur(tsum.sinceLastMs) }) + '</div>'
       : '') +
     (tsum.invalidCount > 0
-      ? '<div class="diet-warn">今天有 ' + tsum.invalidCount + ' 条记录时间无效，未计入以上计算</div>' : '') +
-    '<div class="diet-tip">只做作息观察：进食窗口不等于摄入热量，也不构成健康建议。</div>';
+      ? '<div class="diet-warn">' + UH('diet.warn.todayInvalid', { n: tsum.invalidCount }) + '</div>' : '') +
+    '<div class="diet-tip">' + UH('diet.tip.health') + '</div>';
   wrap.appendChild(ov);
 
   /* 2. 今日饮食 */
   var secT = el('div', 'sec');
-  secT.innerHTML = '<span class="sec-t">今日饮食</span><span class="sec-line"></span><span class="sec-a" id="dietSlotsBtn">餐次</span>';
+  secT.innerHTML = '<span class="sec-t">' + UH('diet.sec.today') + '</span><span class="sec-line"></span><span class="sec-a" id="dietSlotsBtn">' + UH('diet.label.slots') + '</span>';
   wrap.appendChild(secT);
   var list = el('div', 'card plain diet-list');
   if(!tsum.all.length){
-    list.innerHTML = '<div class="diet-none">今天还没记，下面随手添一条。</div>';
+    list.innerHTML = '<div class="diet-none">' + UH('diet.empty.today') + '</div>';
   } else {
     tsum.all.forEach(function(m){
       var row = el('div', 'diet-row');
       row.innerHTML =
         '<div class="diet-row-m">' +
-          '<div class="diet-row-t"><b>' + esc(m.slot || '未分餐次') + '</b> ' + (dietValidTs(m) ? dietHm(m.ts) : '<span class="diet-warn">时间无效</span>') + '</div>' +
+          '<div class="diet-row-t"><b>' + (m.slot ? esc(m.slot) : UH('diet.slot.unassigned')) + '</b> ' + (dietValidTs(m) ? dietHm(m.ts) : '<span class="diet-warn">' + UH('diet.warn.invalidTime') + '</span>') + '</div>' +
           '<div class="diet-row-f">' + dietFoodsText(m) + '</div>' +
           (m.note ? '<div class="diet-row-n">' + esc(m.note) + '</div>' : '') +
         '</div>' +
-        '<div class="diet-row-a"><span class="diet-act" data-edit="' + esc(m.id) + '">编辑</span><span class="diet-act" data-del="' + esc(m.id) + '">删除</span></div>';
+        '<div class="diet-row-a"><span class="diet-act" data-edit="' + esc(m.id) + '">' + UH('diet.action.edit') + '</span><span class="diet-act" data-del="' + esc(m.id) + '">' + UH('diet.action.delete') + '</span></div>';
       list.appendChild(row);
     });
   }
@@ -266,7 +266,7 @@ function renderDiet(){
     if(!t) return;
     if(t.dataset.edit) dietOpenEdit(t.dataset.edit);
     if(t.dataset.del){
-      confirmBox('删除这条进食记录？', '记录会从存档里删掉，不影响其他数据。', function(){
+      confirmBox(U('diet.confirm.deleteTitle'), U('diet.confirm.deleteBody'), function(){
         dietRemove(t.dataset.del, function(ok){
           if(ok) toastCfg('dietLogDeleted');
           renderDiet();
@@ -277,16 +277,16 @@ function renderDiet(){
 
   /* 3. 添加进食 */
   var addC = el('div', 'sec');
-  addC.innerHTML = '<span class="sec-t">添加进食</span><span class="sec-line"></span><span class="sec-a" id="dietCopyBtn">复制上一餐</span>';
+  addC.innerHTML = '<span class="sec-t">' + UH('diet.sec.add') + '</span><span class="sec-line"></span><span class="sec-a" id="dietCopyBtn">' + UH('diet.action.copyLast') + '</span>';
   wrap.appendChild(addC);
   var form = el('div', 'card plain diet-form');
   form.innerHTML =
-    '<div class="diet-frow"><div class="field-l">时间</div><input class="inp diet-time" id="dietTime" type="time" value="' + nowHHMM() + '"></div>' +
-    '<div class="diet-frow"><div class="field-l">餐次</div><div class="chips diet-slots" id="dietSlotChips"></div></div>' +
-    '<div class="diet-frow"><div class="field-l">吃了什么（份量可空）</div><div id="dietFoodRows"></div>' +
-      '<div class="diet-addfood" id="dietAddFoodRow">+ 再吃一样</div></div>' +
-    '<div class="diet-frow"><div class="field-l">备注（可选）</div><input class="inp" id="dietNote" maxlength="60" placeholder="比如：和朋友一起吃的"></div>' +
-    '<div class="diet-btns"><button class="btn p" id="dietSave">记下这一餐</button></div>';
+    '<div class="diet-frow"><div class="field-l">' + UH('diet.label.time') + '</div><input class="inp diet-time" id="dietTime" type="time" value="' + nowHHMM() + '"></div>' +
+    '<div class="diet-frow"><div class="field-l">' + UH('diet.label.slots') + '</div><div class="chips diet-slots" id="dietSlotChips"></div></div>' +
+    '<div class="diet-frow"><div class="field-l">' + UH('diet.label.foodsWithPortion') + '</div><div id="dietFoodRows"></div>' +
+      '<div class="diet-addfood" id="dietAddFoodRow">' + UH('diet.action.addFood') + '</div></div>' +
+    '<div class="diet-frow"><div class="field-l">' + UH('diet.label.noteOptional') + '</div><input class="inp" id="dietNote" maxlength="60" placeholder="' + UH('diet.ph.noteExample') + '"></div>' +
+    '<div class="diet-btns"><button class="btn p" id="dietSave">' + UH('diet.action.logMeal') + '</button></div>';
   wrap.appendChild(form);
   if(window.OLTimePicker) OLTimePicker.attach(form.querySelector('#dietTime'));
 
@@ -306,12 +306,12 @@ function renderDiet(){
     dietForm.foods.forEach(function(f, i){
       var r = el('div', 'diet-food');
       var name = el('input', 'inp diet-food-n');
-      name.placeholder = '食物';
+      name.placeholder = U('diet.ph.food');
       name.maxLength = 40;
       name.value = f.name;
       name.addEventListener('input', function(){ dietForm.foods[i].name = name.value; });
       var pt = el('input', 'inp diet-food-p');
-      pt.placeholder = '份量（可空）';
+      pt.placeholder = U('diet.ph.portion');
       pt.maxLength = 20;
       pt.value = f.portion;
       pt.addEventListener('input', function(){ dietForm.foods[i].portion = pt.value; });
@@ -356,13 +356,13 @@ function renderDiet(){
 
   /* 4. 历史与统计 */
   var hSec = el('div', 'sec');
-  hSec.innerHTML = '<span class="sec-t">历史与统计</span><span class="sec-line"></span>';
+  hSec.innerHTML = '<span class="sec-t">' + UH('diet.sec.history') + '</span><span class="sec-line"></span>';
   wrap.appendChild(hSec);
   var hist = el('div', 'card plain diet-hist');
   var hs = dietSummary(dietState.histDate);
   hist.innerHTML =
     '<div class="diet-hnav"><button class="diet-nav" id="dietPrev">‹</button>' +
-      '<div class="diet-hdate">' + dietState.histDate + (dietState.histDate === today ? '（今天）' : '') + '</div>' +
+      '<div class="diet-hdate">' + dietState.histDate + (dietState.histDate === today ? UH('diet.hist.today') : '') + '</div>' +
       '<button class="diet-nav" id="dietNext">›</button></div>' +
     '<div class="diet-hsum">' + dietSummaryLine(hs) + '</div>';
   if(hs.all.length && dietState.histDate !== today){
@@ -370,11 +370,11 @@ function renderDiet(){
       var row = el('div', 'diet-row');
       row.innerHTML =
         '<div class="diet-row-m">' +
-          '<div class="diet-row-t"><b>' + esc(m.slot || '未分餐次') + '</b> ' + (dietValidTs(m) ? dietHm(m.ts) : '<span class="diet-warn">时间无效</span>') + '</div>' +
+          '<div class="diet-row-t"><b>' + (m.slot ? esc(m.slot) : UH('diet.slot.unassigned')) + '</b> ' + (dietValidTs(m) ? dietHm(m.ts) : '<span class="diet-warn">' + UH('diet.warn.invalidTime') + '</span>') + '</div>' +
           '<div class="diet-row-f">' + dietFoodsText(m) + '</div>' +
           (m.note ? '<div class="diet-row-n">' + esc(m.note) + '</div>' : '') +
         '</div>' +
-        '<div class="diet-row-a"><span class="diet-act" data-edit="' + esc(m.id) + '">编辑</span><span class="diet-act" data-del="' + esc(m.id) + '">删除</span></div>';
+        '<div class="diet-row-a"><span class="diet-act" data-edit="' + esc(m.id) + '">' + UH('diet.action.edit') + '</span><span class="diet-act" data-del="' + esc(m.id) + '">' + UH('diet.action.delete') + '</span></div>';
       hist.appendChild(row);
     });
   } else if(dietState.histDate === today && hs.all.length){
@@ -385,7 +385,7 @@ function renderDiet(){
     var t = e.target.closest ? e.target.closest('.diet-act') : null;
     if(t && t.dataset.edit) dietOpenEdit(t.dataset.edit);
     if(t && t.dataset.del){
-      confirmBox('删除这条进食记录？', '记录会从存档里删掉，不影响其他数据。', function(){
+      confirmBox(U('diet.confirm.deleteTitle'), U('diet.confirm.deleteBody'), function(){
         dietRemove(t.dataset.del, function(ok){
           if(ok) toastCfg('dietLogDeleted');
           renderDiet();
@@ -407,18 +407,18 @@ function renderDiet(){
   var st = el('div', 'card plain diet-stats');
   var dayChips = stats.days.map(function(d){
     return '<span class="diet-day' + (d.invalid ? ' diet-day-bad' : '') + '">' +
-      esc(d.date.slice(5)) + ' ' + d.count + '餐' + (d.invalid ? '!' : '') + '</span>';
+      esc(d.date.slice(5)) + ' ' + UH('diet.chip.meals', { n: d.count }) + (d.invalid ? '!' : '') + '</span>';
   }).join('');
   st.innerHTML =
-    '<div class="diet-k">最近 7 天（只统计已结束且无异常的日子）</div>' +
+    '<div class="diet-k">' + UH('diet.stats.title') + '</div>' +
     '<div class="diet-stats-g">' +
-      '<div><span class="diet-k">平均进食窗口</span><span class="diet-v">' + (stats.avgWindowMs !== null ? dietDur(stats.avgWindowMs) : '—') + '</span></div>' +
-      '<div><span class="diet-k">平均第一顿</span><span class="diet-v">' + (stats.avgFirst || '—') + '</span></div>' +
-      '<div><span class="diet-k">平均最后一顿</span><span class="diet-v">' + (stats.avgLast || '—') + '</span></div>' +
-      '<div><span class="diet-k">完整记录天数</span><span class="diet-v">' + stats.completeDays + ' / 7</span></div>' +
+      '<div><span class="diet-k">' + UH('diet.stats.avgWindow') + '</span><span class="diet-v">' + (stats.avgWindowMs !== null ? dietDur(stats.avgWindowMs) : '—') + '</span></div>' +
+      '<div><span class="diet-k">' + UH('diet.stats.avgFirst') + '</span><span class="diet-v">' + (stats.avgFirst || '—') + '</span></div>' +
+      '<div><span class="diet-k">' + UH('diet.stats.avgLast') + '</span><span class="diet-v">' + (stats.avgLast || '—') + '</span></div>' +
+      '<div><span class="diet-k">' + UH('diet.stats.completeDays') + '</span><span class="diet-v">' + stats.completeDays + ' / 7</span></div>' +
     '</div>' +
     '<div class="diet-days">' + dayChips + '</div>' +
-    '<div class="diet-tip">带 ! 的那天有无效记录，未纳入平均；进食窗口只是作息观察，不构成健康建议。</div>';
+    '<div class="diet-tip">' + UH('diet.stats.tip') + '</div>';
   wrap.appendChild(st);
 }
 
@@ -435,19 +435,19 @@ function dietOpenEdit(id){
   }).join('');
   var rows = foods.map(function(f, i){
     return '<div class="diet-food" data-i="' + i + '">' +
-      '<input class="inp diet-food-n" value="' + esc(f.name) + '" placeholder="食物" maxlength="40">' +
-      '<input class="inp diet-food-p" value="' + esc(f.portion) + '" placeholder="份量（可空）" maxlength="20">' +
+      '<input class="inp diet-food-n" value="' + esc(f.name) + '" placeholder="' + UH('diet.ph.food') + '" maxlength="40">' +
+      '<input class="inp diet-food-p" value="' + esc(f.portion) + '" placeholder="' + UH('diet.ph.portion') + '" maxlength="20">' +
       '</div>';
   }).join('');
   var body = openSheet(
-    '<div class="shd"><div class="shd-t">编辑这条进食</div>' +
+    '<div class="shd"><div class="shd-t">' + UH('diet.edit.title') + '</div>' +
     '<div class="shd-s">' + esc(rec.date) + '</div></div>' +
-    '<div class="field"><div class="field-l">时间</div><input class="inp" id="deTime" type="time" value="' + (dietValidTs(rec) ? dietHm(rec.ts) : nowHHMM()) + '"></div>' +
-    '<div class="field"><div class="field-l">餐次</div><div class="chips" id="deSlots">' + chips + '</div></div>' +
-    '<div class="field"><div class="field-l">吃了什么</div><div id="deFoods">' + rows + '</div>' +
-      '<div class="diet-addfood" id="deAddFood">+ 再吃一样</div></div>' +
-    '<div class="field"><div class="field-l">备注</div><input class="inp" id="deNote" value="' + esc(rec.note) + '" maxlength="60" placeholder="可留空"></div>' +
-    '<div class="acts"><button class="btn g" id="deNo">取消</button><button class="btn p" id="deOk">保存</button></div>'
+    '<div class="field"><div class="field-l">' + UH('diet.label.time') + '</div><input class="inp" id="deTime" type="time" value="' + (dietValidTs(rec) ? dietHm(rec.ts) : nowHHMM()) + '"></div>' +
+    '<div class="field"><div class="field-l">' + UH('diet.label.slots') + '</div><div class="chips" id="deSlots">' + chips + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('diet.label.foods') + '</div><div id="deFoods">' + rows + '</div>' +
+      '<div class="diet-addfood" id="deAddFood">' + UH('diet.action.addFood') + '</div></div>' +
+    '<div class="field"><div class="field-l">' + UH('diet.label.note') + '</div><input class="inp" id="deNote" value="' + esc(rec.note) + '" maxlength="60" placeholder="' + UH('diet.ph.optional') + '"></div>' +
+    '<div class="acts"><button class="btn g" id="deNo">' + UH('common.action.cancel') + '</button><button class="btn p" id="deOk">' + UH('diet.action.save') + '</button></div>'
   );
   if(window.OLTimePicker) OLTimePicker.attach(body.querySelector('#deTime'));
   var curSlot = rec.slot;
@@ -468,8 +468,8 @@ function dietOpenEdit(id){
   body.querySelector('#deAddFood').addEventListener('click', function(){
     var box = body.querySelector('#deFoods');
     var r = el('div', 'diet-food');
-    r.innerHTML = '<input class="inp diet-food-n" placeholder="食物" maxlength="40">' +
-      '<input class="inp diet-food-p" placeholder="份量（可空）" maxlength="20">';
+    r.innerHTML = '<input class="inp diet-food-n" placeholder="' + UH('diet.ph.food') + '" maxlength="40">' +
+      '<input class="inp diet-food-p" placeholder="' + UH('diet.ph.portion') + '" maxlength="20">';
     box.appendChild(r);
   });
   body.querySelector('#deNo').addEventListener('click', closeSheet);
@@ -496,14 +496,14 @@ function dietOpenSlots(){
   function draw(){
     var rows = dietSlots().map(function(s, i){
       return '<div class="diet-slotrow"><span>' + esc(s) + '</span>' +
-        (dietSlots().length > 1 ? '<span class="diet-act" data-i="' + i + '">删除</span>' : '') + '</div>';
+        (dietSlots().length > 1 ? '<span class="diet-act" data-i="' + i + '">' + UH('diet.action.delete') + '</span>' : '') + '</div>';
     }).join('');
     var body = openSheet(
-      '<div class="shd"><div class="shd-t">餐次</div><div class="shd-s">早餐、午餐、晚餐、加餐都能改</div></div>' +
+      '<div class="shd"><div class="shd-t">' + UH('diet.label.slots') + '</div><div class="shd-s">' + UH('diet.slots.hint') + '</div></div>' +
       '<div id="dsList">' + rows + '</div>' +
-      '<div class="inline-add"><input class="inp" id="dsNew" maxlength="8" placeholder="新餐次，比如：下午茶">' +
-      '<button class="ok" id="dsAdd">加上</button></div>' +
-      '<div class="acts"><button class="btn g" id="dsDone">好了</button></div>'
+      '<div class="inline-add"><input class="inp" id="dsNew" maxlength="8" placeholder="' + UH('diet.ph.newSlot') + '">' +
+      '<button class="ok" id="dsAdd">' + UH('common.action.add') + '</button></div>' +
+      '<div class="acts"><button class="btn g" id="dsDone">' + UH('diet.action.done') + '</button></div>'
     );
     body.querySelector('#dsList').addEventListener('click', function(e){
       var t = e.target.closest ? e.target.closest('.diet-act') : null;

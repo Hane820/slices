@@ -1,5 +1,5 @@
 /* ui-simplify.test.mjs — 首页与设置 UI 精简改造的行为回归测试
- * 在 vm 沙箱里加载真实 public/app/today.js，用最小 DOM 桩验证：
+ * 在 vm 沙箱里加载真实 public/app/pages/today.js，用最小 DOM 桩验证：
  * 计划提醒规则、待办合并的数据零迁移、旧入口移除、主题固定等。
  */
 import { test } from 'node:test';
@@ -127,7 +127,7 @@ function loadToday(stateOverrides = {}) {
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  const src = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const src = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   vm.runInContext(src, ctx, { filename: 'today.js' });
   return { ctx, S, els, run: (code) => vm.runInContext(code, ctx) };
 }
@@ -216,7 +216,7 @@ test('待办排序：未完成排上面、已完成沉到下面，隐藏已完�
       { id: 'u2', title: '未完成2', cat: 'want', repeat: 'once', done: {}, createdAt: 4 },
     ],
   });
-  const js = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const js = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
   assert.ok(!js.includes('function toggleDoneFilter'), '隐藏已完成函数已删除');
   assert.ok(!js.includes("case 'toggle-done'"), '隐藏已完成事件分发已删除');
@@ -247,7 +247,7 @@ test('三跳转入口：HTML 与事件分发中均不存在', () => {
   for (const token of ['go-decide', 'go-eat', 'goPlanSec', 'eatSec', '帮你决策', '帮我选', '去计划 ↗']) {
     assert.ok(!html.includes(token), 'HTML 残留: ' + token);
   }
-  const js = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const js = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   assert.ok(!js.includes("case 'go-decide'") && !js.includes("case 'go-eat'"));
 });
 
@@ -255,7 +255,7 @@ test('建议库：默认折叠容器与切换函数存在，展开文案为静�
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
   assert.ok(html.includes('id="libBody" style="display:none"'));
   assert.ok(html.includes('data-action="lib-fold"'));
-  const js = fs.readFileSync(path.join(APP, 'decide.js'), 'utf8');
+  const js = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
   assert.ok(js.includes('var libFoldOpen = false;'));
   assert.ok(js.includes("U('common.action.collapse')") && js.includes("U('common.action.expand')"));
   assert.ok(!js.includes("U(libFoldOpen ?"), '禁止动态 key');
@@ -265,15 +265,15 @@ test('我的菜单：默认折叠容器与切换函数存在，展开文案为�
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
   assert.ok(html.includes('id="menuBody" style="display:none"'));
   assert.ok(html.includes('data-action="menu-fold"'));
-  const js = fs.readFileSync(path.join(APP, 'decide.js'), 'utf8');
+  const js = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
   assert.ok(js.includes('var menuFoldOpen = false;'));
   assert.ok(!js.includes("U(menuFoldOpen ?"), '禁止动态 key');
-  const today = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const today = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   assert.ok(today.includes("case 'menu-fold':"), '事件分发必须接上菜单折叠');
 });
 
 test('我的菜单：toggleMenuFold 正确切换 menuBody 显示与静态文案', () => {
-  const src = fs.readFileSync(path.join(APP, 'decide.js'), 'utf8');
+  const src = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
   const start = src.indexOf('var menuFoldOpen = false;');
   const end = src.indexOf('var sceneEditMode', start);
   assert.ok(start >= 0 && end > start, '找不到 menuFold 代码块');
@@ -296,8 +296,8 @@ test('我的菜单：toggleMenuFold 正确切换 menuBody 显示与静态文案'
 });
 
 test('主题：固定橘子汽水，旧主题设置不再影响显示', () => {
-  const core = fs.readFileSync(path.join(APP, 'core.js'), 'utf8');
-  const css = fs.readFileSync(path.join(APP, 'base.css'), 'utf8');
+  const core = fs.readFileSync(path.join(APP, 'core/core.js'), 'utf8');
+  const css = fs.readFileSync(path.join(APP, 'styles/base.css'), 'utf8');
   assert.ok(css.includes('--sage:#C1795C'), '根变量必须是橘子汽水主色');
   assert.ok(!/html\.theme-(mist|clay|matcha|lotus|warm)\s*\{/.test(css), '其他主题块已删除');
   const ctx = { S: { settings: { theme: 'lotus' } } };
@@ -310,8 +310,8 @@ test('主题：固定橘子汽水，旧主题设置不再影响显示', () => {
 /* ---------- 卡片堆叠动画（主卡在上、底牌在下方） ---------- */
 
 test('卡片堆叠：层参数与 CSS 定义一致（6/10px、12/20px、.95/.9、.9/.8）', () => {
-  const js = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
-  const css = fs.readFileSync(path.join(APP, 'today.css'), 'utf8');
+  const js = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
+  const css = fs.readFileSync(path.join(APP, 'styles/today.css'), 'utf8');
   assert.ok(js.includes('var DECK_MS = 1200;'), '动画放慢到 1200ms');
   assert.ok(js.includes('cubic-bezier(.22,1,.36,1)'), '缓动曲线与参考一致');
   assert.ok(css.includes('transform:translate(6px,10px) scale(.95) rotate(1.5deg);opacity:.9'), 'CSS 第二层');
@@ -321,7 +321,7 @@ test('卡片堆叠：层参数与 CSS 定义一致（6/10px、12/20px、.95/.9�
 });
 
 test('卡片堆叠：收拢/展开同一入口，不重建 DOM、无硬编码延时', () => {
-  const js = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const js = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   const fold = js.slice(js.indexOf('function toggleTasksFold()'), js.indexOf('/* ==================== 单一事件委托'));
   assert.ok(fold.includes('setDeckFold(!S.settings.tasksFold)'), '收拢/展开必须共用状态机');
   assert.ok(!fold.includes('renderTasks()'), '方向切换不得重建 DOM');
@@ -336,7 +336,7 @@ test('卡片堆叠：收拢/展开同一入口，不重建 DOM、无硬编码延
 });
 
 test('卡片堆叠：setDeckFold 从当前视觉状态插值到目标，末帧 cancel 与静态一致', () => {
-  const src = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const src = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   const start = src.indexOf('var deckAnims = null;');
   const end = src.indexOf('function unfoldTasks()', start);
   const machine = src.slice(start, end);
@@ -370,8 +370,8 @@ test('卡片堆叠：持久 DOM 含主卡、两张装饰底牌与两视图，折
 });
 
 test('卡片堆叠：移动端取消重叠，减少动态效果时不播放动画', () => {
-  const css = fs.readFileSync(path.join(APP, 'today.css'), 'utf8');
-  const js = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const css = fs.readFileSync(path.join(APP, 'styles/today.css'), 'utf8');
+  const js = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   assert.ok(/@media\(max-width:640px\)\{[\s\S]*?\.deck-l\{display:none\}/.test(css), '移动端隐藏堆叠层');
   /* 动画是 JS 用 WAAPI 播的，所以「减少动态效果」由 deckCanAnimate() 判断，不再靠 CSS 关动画 */
   assert.ok(js.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches"),
@@ -380,7 +380,7 @@ test('卡片堆叠：移动端取消重叠，减少动态效果时不播放动�
 });
 
 test('卡片堆叠：运行时双向插值——起点取当前帧、终点取目标静态、结束 cancel', () => {
-  const src = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const src = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   const start = src.indexOf('var DECK_MS = 1200;');
   const end = src.indexOf('function unfoldTasks()', start);
   const machine = src.slice(start, end);
@@ -439,7 +439,7 @@ test('卡片堆叠：运行时双向插值——起点取当前帧、终点取�
 });
 
 test('卡片堆叠：连点两次时上一批的 finished 不得取消新一批动画', async () => {
-  const src = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const src = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   const start = src.indexOf('var DECK_MS = 1200;');
   const end = src.indexOf('function unfoldTasks()', start);
   const machine = src.slice(start, end);
@@ -605,7 +605,7 @@ test('专注时长：重复项行内不显示时长，一次性任务照常显�
 });
 
 test('专注时长 / 截止日期：编辑表单只在「不重复」时显示，保存重复项会清空', () => {
-  const src = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const src = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   assert.ok(src.includes('<div class="field" id="teDurF">'), '时长字段有可切换显隐的容器');
   assert.ok(src.includes('<div class="field" id="teDueF">'), '截止日期有可切换显隐的容器');
   assert.ok(src.includes("if(dueField) dueField.style.display = once ? '' : 'none';"), '重复项隐藏截止日期');
@@ -621,7 +621,7 @@ test('专注时长 / 截止日期：编辑表单只在「不重复」时显示�
 /* ---------- 重点卡 hover 与待办卡阴影 ---------- */
 
 test('今日重点：hover 与普通卡片一致，待办卡阴影已收紧', () => {
-  const css = fs.readFileSync(path.join(APP, 'today.css'), 'utf8');
+  const css = fs.readFileSync(path.join(APP, 'styles/today.css'), 'utf8');
   assert.ok(css.includes('.goal:hover{transform:translateY(-2px);box-shadow:var(--sh2);border-color:var(--line)}'),
     '重点卡 hover 与 .card 同一组参数（上浮 2px + 阴影加深 + 边框色）');
   assert.ok(css.includes('transition:transform .4s var(--ease),box-shadow .4s var(--ease),border-color .4s var(--ease)'),
@@ -634,14 +634,14 @@ test('今日重点：hover 与普通卡片一致，待办卡阴影已收紧', ()
 
 test('标记：设置页不再有标记块，编辑弹层只剩颜色与名字', () => {
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
-  const set = fs.readFileSync(path.join(APP, 'settings.js'), 'utf8');
+  const set = fs.readFileSync(path.join(APP, 'pages/settings.js'), 'utf8');
   assert.ok(!html.includes('id="penPool"'), '设置页「我的标记」整块已移除');
   assert.ok(!set.includes('pv-cell'), '编辑弹层不再有预览块');
   assert.ok(!set.includes('drawEm') && !set.includes('#emW'), '不再有符号选择');
 });
 
 test('标记：日期详情里有新建入口，粗细选择已删除', () => {
-  const rec = fs.readFileSync(path.join(APP, 'records.js'), 'utf8');
+  const rec = fs.readFileSync(path.join(APP, 'pages/records.js'), 'utf8');
   assert.ok(rec.includes("el('button','chip ghost', U('common.action.newMarker'))"), '末尾有「+ 新标记」');
   assert.ok(rec.includes('function editPen(p)'), '长按可进入编辑');
   assert.ok(!rec.includes('mksel-sz') && !rec.includes('#ddSelField'), '「选粗细」整块已删除');
@@ -651,17 +651,17 @@ test('标记：日期详情里有新建入口，粗细选择已删除', () => {
 /* ---------- 标签插件已整体移除 ---------- */
 
 test('标签插件：插件列表、设置页、首页入口全部移除，boot 不再绑定已删元素', () => {
-  const presets = fs.readFileSync(path.join(APP, 'presets.js'), 'utf8');
+  const presets = fs.readFileSync(path.join(APP, 'data/presets.js'), 'utf8');
   assert.ok(!presets.includes("id:'tags'"), '插件列表里没有「标签打卡」');
 
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
   assert.ok(!html.includes('tagPool') && !html.includes('addTag'), '设置页没有标签池');
 
-  const today = fs.readFileSync(path.join(APP, 'today.js'), 'utf8');
+  const today = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   assert.ok(!today.includes('buildTagFoot'), '首页不再渲染标签条');
   assert.ok(!today.includes('openTagsSheet'), '标签速记抽屉已删除');
 
-  const boot = fs.readFileSync(path.join(APP, 'boot.js'), 'utf8');
+  const boot = fs.readFileSync(path.join(APP, 'startup/boot.js'), 'utf8');
   assert.ok(!boot.includes("$('addTag')"), 'boot 不再绑定已删除的 #addTag');
   assert.ok(!boot.includes("$('addPen')"), 'boot 不再绑定已删除的 #addPen');
 });

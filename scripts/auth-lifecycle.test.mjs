@@ -13,9 +13,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const APP = path.join(ROOT, 'public', 'app');
-const AUTH_SRC = fs.readFileSync(path.join(APP, 'auth.js'), 'utf8');
-const CB_SRC = fs.readFileSync(path.join(APP, 'cloud-backup.js'), 'utf8');
-const ID_SRC = fs.readFileSync(path.join(APP, 'identity.js'), 'utf8');
+const AUTH_SRC = fs.readFileSync(path.join(APP, 'core/auth.js'), 'utf8');
+const CB_SRC = fs.readFileSync(path.join(APP, 'core/cloud-backup.js'), 'utf8');
+const ID_SRC = fs.readFileSync(path.join(APP, 'data/identity.js'), 'utf8');
 
 const USER = { space: 'local', dbName: 'earthonline', userId: 'u_1', email: 'a@example.com' };
 const GUEST = { space: 'guest', dbName: 'earthonline-guest' };

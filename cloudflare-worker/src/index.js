@@ -213,7 +213,7 @@ function validateBackupEnvelope(obj) {
 }
 
 /* ==================== v2 协议校验与规范化 ====================
- * 与 public/app/backup-v2-core.js 保持同一套字段、键序和 hash 定义。
+ * 与 public/app/data/backup-v2-core.js 保持同一套字段、键序和 hash 定义。
  * 这里不读写业务库，也不复用客户端状态。 */
 const V2_IMMUTABLE_KEYS = [
   'protocolVersion', 'attemptId', 'writeId', 'clientId', 'clientRevision',
