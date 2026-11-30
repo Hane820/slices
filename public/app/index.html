@@ -96,15 +96,27 @@
       <h1 class="hd-hi" id="decTitle" data-i18n="decide.page.title">现在做什么</h1>
       <div class="hd-sub" id="decSub" data-i18n="decide.page.subtitle">想不清楚的时候，让它替你挑一件。</div>
     </div>
-    <div class="seg" id="decSeg" style="display:none">
+    <!-- 做什么 / 吃什么：白色滑块 .seg-thumb 是独立层，位置由选中态驱动（见 decide.js 的 syncSegThumb） -->
+    <div class="seg seg-slide" id="decSeg" style="display:none">
+      <span class="seg-thumb" id="segThumb" aria-hidden="true"></span>
       <button data-tab="do" class="on" data-i18n="decide.tab.do">做什么</button>
       <button data-tab="eat" data-i18n="decide.tab.eat">吃什么</button>
     </div>
     <div class="pad dec-pane" id="decPaneDo">
-      <div class="ask" id="sceneAsk">
-        <div class="ask-h"><div class="ask-t" id="sceneAskT" data-i18n="decide.section.scene">你现在是什么情况</div><span class="sec-a" id="sceneCustomBtn" data-i18n="decide.action.customScene">自定义</span></div>
-        <div class="scene-grid" id="sceneChips" style="margin-top:12px"></div>
-        <div id="sceneManage" style="display:none"></div>
+      <!-- 情景选择：整卡复用待办折叠动画，默认折叠（data-fold="1"）。
+           注意下方「随便抽一件 / 全部类型」是独立 .dec-bar，不在此卡内，始终显示 -->
+      <div class="foldcard ask scene-fold" id="sceneCard" data-fold="1">
+        <div class="deck-bm-row">
+          <button class="deck-bookmark" id="sceneBookmark" type="button" data-action="fold-scene" aria-label="情景选择">▾</button>
+        </div>
+        <!-- 标题栏在 card-body 之外：折叠态只显示标题 + 绿色书签把手；
+             自定义入口与 11 个情境按钮都在 card-body 内，展开后才显示 -->
+        <div class="ask-h scene-head"><div class="ask-t" id="sceneAskT" data-i18n="decide.section.scene">你现在是什么情况</div></div>
+        <div class="card-body" id="sceneAsk">
+          <div class="scene-custom-row"><span class="sec-a" id="sceneCustomBtn" data-i18n="decide.action.customScene">自定义</span></div>
+          <div class="scene-grid" id="sceneChips" style="margin-top:12px"></div>
+          <div id="sceneManage" style="display:none"></div>
+        </div>
       </div>
       <div class="dec-bar">
         <button class="btn g" id="randBtn" style="flex:1" data-i18n="decide.action.random">随便抽一件</button>
@@ -114,22 +126,38 @@
 
       <div class="hr"></div>
 
-      <div class="sec"><span class="sec-t" data-i18n="decide.section.library">建议库</span><span class="sec-line"></span><span class="sec-a" id="addLib" data-i18n="common.action.new">+ 新建</span><span class="sec-a" id="libFold" data-action="lib-fold" data-i18n="common.action.expand">展开 ▾</span></div>
-      <div id="libBody" style="display:none">
-        <input class="lib-search" id="libSearch" placeholder="找一下，比如 下课" data-i18n="decide.placeholder.librarySearch" data-i18n-attr="placeholder" maxlength="20">
-        <div class="chips" id="libFilter" style="margin-bottom:4px"></div>
-        <div class="card plain" id="libWrap" style="margin-top:9px;padding:2px 14px"></div>
-        <div style="font-size:10.5px;color:var(--ink3);line-height:1.65;margin:9px 4px 0" data-i18n="decide.hint.library">
-          每条建议可以绑几个情境，选了才会出现在上面。开关决定它参不参与随机抽取。
+      <!-- 建议库：标题 / 新建 / 搜索 / 分类 / 列表 / 展开全部 / 底部说明 统一合并进这张卡片。
+           绿色书签是唯一折叠入口，默认折叠（data-fold="1"）；折叠动画复用首页待办的 .card-body 机制 -->
+      <div class="foldcard card lib-card" id="libCard" data-fold="1">
+        <div class="deck-bm-row">
+          <button class="deck-bookmark" id="libBookmark" type="button" data-action="fold-lib" aria-label="建议库">▾</button>
+        </div>
+        <!-- 标题栏在 card-body 之外：折叠态仍完整可见（标题 + 绿色书签把手） -->
+        <div class="sec lib-sec"><span class="sec-t" data-i18n="decide.section.library">建议库</span><span class="sec-line"></span></div>
+        <div class="card-body" id="libBody">
+          <div class="lib-head"><span class="sec-a" id="addLib" data-i18n="common.action.new">+ 新建</span></div>
+          <input class="lib-search" id="libSearch" placeholder="找一下，比如 下课" data-i18n="decide.placeholder.librarySearch" data-i18n-attr="placeholder" maxlength="20">
+          <div class="chips" id="libFilter" style="margin-bottom:4px"></div>
+          <div class="lib-list" id="libWrap" style="margin-top:9px;padding:2px 14px"></div>
+          <div style="font-size:10.5px;color:var(--ink3);line-height:1.65;margin:9px 4px 0" data-i18n="decide.hint.library">
+            每条建议可以绑几个情境，选了才会出现在上面。开关决定它参不参与随机抽取。
+          </div>
         </div>
       </div>
       <div style="height:26px"></div>
     </div>
 
     <div class="pad dec-pane" id="decPaneEat" style="display:none">
-      <div class="ask">
-        <div class="ask-t" data-i18n="decide.section.eatScene">现在这个饭点，想吃什么</div>
-        <div class="scene-grid" id="eatChips" style="margin-top:12px"></div>
+      <!-- 饭点选择：与「你现在是什么情况」完全同构 —— 整卡复用待办折叠动画，默认折叠。
+           标题栏在 card-body 之外（折叠态仍可见），5 个饭点卡收进 card-body -->
+      <div class="foldcard ask scene-fold" id="eatCard" data-fold="1">
+        <div class="deck-bm-row">
+          <button class="deck-bookmark" id="eatBookmark" type="button" data-action="fold-eat" aria-label="饭点选择">▾</button>
+        </div>
+        <div class="ask-h scene-head"><div class="ask-t" data-i18n="decide.section.eatScene">现在这个饭点，想吃什么</div></div>
+        <div class="card-body" id="eatBody">
+          <div class="scene-grid" id="eatChips" style="margin-top:12px"></div>
+        </div>
       </div>
       <div class="dec-bar">
         <button class="btn g" id="eatRandBtn" style="flex:1" data-i18n="decide.action.randomEat">随便抽一个</button>
@@ -139,12 +167,20 @@
 
       <div class="hr"></div>
 
-      <div class="sec"><span class="sec-t" data-i18n="decide.section.menu">我的菜单</span><span class="sec-line"></span><span class="sec-a" id="eatAdd" data-i18n="common.action.new">+ 新建</span><span class="sec-a" id="menuFold" data-action="menu-fold" data-i18n="common.action.expand">展开 ▾</span></div>
-      <div id="menuBody" style="display:none">
-        <div class="chips" id="eatFilter" style="margin-bottom:4px"></div>
-        <div class="card plain" id="eatWrap" style="margin-top:9px;padding:2px 14px"></div>
-        <div style="font-size:10.5px;color:var(--ink3);line-height:1.65;margin:9px 4px 0" data-i18n="decide.hint.menu">
-          每道菜可以勾几个饭点，抽的时候只从对得上的里出。今天已经记过的先跳过，都吃过了才会重复。
+      <!-- 我的菜单：与建议库同构 —— 标题 / 新建 / 分类 / 列表 / 说明合并进同一张卡片；
+           绿色书签（data-action=menu-fold）是唯一折叠入口，默认折叠 -->
+      <div class="foldcard card lib-card" id="menuCard" data-fold="1">
+        <div class="deck-bm-row">
+          <button class="deck-bookmark" id="menuBookmark" type="button" data-action="menu-fold" aria-label="我的菜单">▾</button>
+        </div>
+        <div class="sec lib-sec"><span class="sec-t" data-i18n="decide.section.menu">我的菜单</span><span class="sec-line"></span></div>
+        <div class="card-body" id="menuBody">
+          <div class="lib-head"><span class="sec-a" id="eatAdd" data-i18n="common.action.new">+ 新建</span></div>
+          <div class="chips" id="eatFilter" style="margin-bottom:4px"></div>
+          <div class="lib-list" id="eatWrap" style="margin-top:9px;padding:2px 14px"></div>
+          <div style="font-size:10.5px;color:var(--ink3);line-height:1.65;margin:9px 4px 0" data-i18n="decide.hint.menu">
+            每道菜可以勾几个饭点，抽的时候只从对得上的里出。今天已经记过的先跳过，都吃过了才会重复。
+          </div>
         </div>
       </div>
       <div style="height:26px"></div>

@@ -204,6 +204,26 @@ body.pomo-on .to-top{opacity:0;pointer-events:none}
 /* 选中的那一段：白底 + 轻阴影，看起来从凹槽里浮出来 */
 .seg button.on{background:var(--paper);color:var(--ink);font-weight:600;box-shadow:0 1px 4px rgba(46,44,40,.09)}
 
+/* 做什么 / 吃什么：滑动胶囊
+ * .seg-slide 相对定位当作滑块的运动参照；.seg-thumb 是唯一的白色选中块，
+ * 绝对定位盖在按钮底色上，位置由 JS 按选中按钮的 offsetLeft/Width 写入
+ * （--seg-x / --seg-w），这样首次加载、切页、resize 都能由"选中态"算出正确位置，
+ * 不靠点击瞬间改临时样式。transform + width 走 280ms ease-in-out 平滑过渡。
+ * 按钮自身取消白底阴影，文字颜色/字重独立过渡，避免瞬间跳变。 */
+.seg-slide{position:relative}
+.seg-thumb{
+  position:absolute;top:3px;bottom:3px;left:3px;z-index:0;
+  background:var(--paper);border-radius:9px;box-shadow:0 1px 4px rgba(46,44,40,.09);
+  width:var(--seg-w,calc(50% - 3px));
+  transform:translateX(var(--seg-x,0px));
+  transition:transform .28s ease-in-out,width .28s ease-in-out;
+  pointer-events:none;
+}
+.seg-slide button{position:relative;z-index:1;background:transparent;box-shadow:none;
+  transition:color .28s ease-in-out,font-weight .28s ease-in-out}
+/* 选中态只保留颜色/字重，白底交给滑块层；字重不能用 transition 平滑，靠颜色过渡即可 */
+.seg-slide button.on{background:transparent;box-shadow:none;color:var(--ink);font-weight:600}
+
 /* ===== 5. 通用按钮与胶囊 =====
  * 按钮基类 .btn，再用后缀区分用途：
  *   .p 主按钮（实心主色，用于保存 / 确定）

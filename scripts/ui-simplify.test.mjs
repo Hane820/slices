@@ -253,46 +253,80 @@ test('三跳转入口：HTML 与事件分发中均不存在', () => {
 
 test('建议库：默认折叠容器与切换函数存在，展开文案为静态 key', () => {
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
-  assert.ok(html.includes('id="libBody" style="display:none"'));
-  assert.ok(html.includes('data-action="lib-fold"'));
+  /* 默认折叠改由 data-fold="1" + 复用待办卡折叠动画实现，不再是 display:none */
+  assert.ok(html.includes('id="libCard"') && html.includes('data-fold="1"'), '建议库整卡默认折叠');
+  assert.ok(html.includes('id="libBody"') && html.includes('class="card-body"'), '内容走 card-body 折叠视图');
+  assert.ok(html.includes('data-action="fold-lib"'), '绿色书签是折叠入口');
+  assert.ok(html.includes('id="libSearch"') && html.includes('id="libFilter"') && html.includes('id="libWrap"'),
+    '搜索/分类/列表仍在卡内');
   const js = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
   assert.ok(js.includes('var libFoldOpen = false;'));
   assert.ok(js.includes("U('common.action.collapse')") && js.includes("U('common.action.expand')"));
+  assert.ok(js.includes('applyCardFold(card, libFoldOpen'), '折叠复用公共引擎');
   assert.ok(!js.includes("U(libFoldOpen ?"), '禁止动态 key');
 });
 
-test('我的菜单：默认折叠容器与切换函数存在，展开文案为静态 key', () => {
+test('我的菜单：合并单卡 + 绿色书签折叠，默认折叠并复用公共引擎', () => {
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
-  assert.ok(html.includes('id="menuBody" style="display:none"'));
-  assert.ok(html.includes('data-action="menu-fold"'));
+  /* 与建议库同构：标题/新建/分类/列表/说明都在同一张 foldcard 内，默认折叠 */
+  assert.ok(html.includes('id="menuCard"') && html.includes('data-fold="1"'), '我的菜单整卡默认折叠');
+  assert.ok(html.includes('id="menuBody"') && html.includes('class="card-body"'), '内容走 card-body 折叠视图');
+  assert.ok(html.includes('data-action="menu-fold"'), '绿色书签是折叠入口');
+  assert.ok(!html.includes('id="menuFold"'), '旧「展开 ▾」文字入口已删除');
+  assert.ok(html.includes('id="eatAdd"') && html.includes('id="eatFilter"') && html.includes('id="eatWrap"'),
+    '新建/分类/列表仍在卡内');
   const js = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
   assert.ok(js.includes('var menuFoldOpen = false;'));
+  assert.ok(js.includes('applyCardFold(card, menuFoldOpen'), '折叠复用公共引擎');
   assert.ok(!js.includes("U(menuFoldOpen ?"), '禁止动态 key');
+  assert.ok(!js.includes("getElementById('menuBody').style.display"), '不再用 display 切换');
   const today = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   assert.ok(today.includes("case 'menu-fold':"), '事件分发必须接上菜单折叠');
 });
 
-test('我的菜单：toggleMenuFold 正确切换 menuBody 显示与静态文案', () => {
+test('饭点选择：与情景卡同构的折叠卡，默认折叠且走公共引擎', () => {
+  const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="eatCard"') && html.includes('data-fold="1"'), '饭点卡默认折叠');
+  assert.ok(html.includes('id="eatBody"') && html.includes('class="card-body"'), '饭点卡内容走 card-body');
+  assert.ok(html.includes('data-action="fold-eat"'), '绿色书签是折叠入口');
+  assert.ok(html.includes('id="eatChips"'), '饭点卡仍在卡内渲染');
+  const js = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
+  assert.ok(js.includes('var eatFoldOpen = false;'));
+  assert.ok(js.includes('applyCardFold(card, eatFoldOpen'), '折叠复用公共引擎');
+  const today = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
+  assert.ok(today.includes("case 'fold-eat':"), '事件分发必须接上饭点折叠');
+});
+
+test('我的菜单 / 饭点：切换函数把当前展开态交给引擎，并在回调后翻转状态', () => {
   const src = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
   const start = src.indexOf('var menuFoldOpen = false;');
   const end = src.indexOf('var sceneEditMode', start);
-  assert.ok(start >= 0 && end > start, '找不到 menuFold 代码块');
-  const body = makeEl();
-  const btn = makeEl();
+  assert.ok(start >= 0 && end > start, '找不到 menu/eat 折叠代码块');
+  const calls = [];
   const ctx = {
-    document: { getElementById: (id) => (id === 'menuBody' ? body : id === 'menuFold' ? btn : null) },
+    $: (id) => ({ id: id }),
+    applyCardFold: function (root, toFold, onState) {
+      calls.push({ root: root.id, toFold: toFold });
+      onState(toFold);   /* 引擎回调携带最终折叠态：toFold=true 即已折叠 */
+    },
+    syncFoldBookmark: function (root, folded) { calls.push({ bookmark: root.id, folded: folded }); },
     U: (k) => (FALLBACK[k] || k),
   };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(src.slice(start, end) + '\nwindow.toggleMenuFold = toggleMenuFold;', ctx);
-  assert.equal(body.style.display, undefined, '初始未设置 display（由 HTML 默认 none）');
-  ctx.toggleMenuFold(btn);
-  assert.equal(body.style.display, '', '第一次展开');
-  assert.equal(btn.textContent, FALLBACK['common.action.collapse']);
-  ctx.toggleMenuFold(btn);
-  assert.equal(body.style.display, 'none', '第二次收起');
-  assert.equal(btn.textContent, FALLBACK['common.action.expand']);
+  vm.runInContext(src.slice(start, end)
+    + '\nwindow.__t = {menu:toggleMenuFold, eat:toggleEatFold, st:function(){return {menu:menuFoldOpen, eat:eatFoldOpen};}};', ctx);
+
+  /* 初始都是折叠态：第一次点击必须请求「展开」(toFold=false) */
+  ctx.__t.menu();
+  assert.deepEqual(calls[0], { root: 'menuCard', toFold: false }, '菜单首点应展开');
+  assert.equal(ctx.__t.st().menu, true, '回调后菜单状态翻转为展开');
+  assert.deepEqual(calls[1], { bookmark: 'menuCard', folded: false }, '书签同步用引擎给的终点状态');
+
+  calls.length = 0;
+  ctx.__t.eat();
+  assert.deepEqual(calls[0], { root: 'eatCard', toFold: false }, '饭点首点应展开');
+  assert.equal(ctx.__t.st().eat, true, '回调后饭点状态翻转为展开');
 });
 
 test('主题：固定橘子汽水，旧主题设置不再影响显示', () => {
@@ -327,25 +361,28 @@ test('卡片堆叠：收拢/展开同一入口，不重建 DOM、无硬编码延
   assert.ok(!fold.includes('renderTasks()'), '方向切换不得重建 DOM');
   assert.ok(!fold.includes('setTimeout'), '禁止固定延时');
   assert.ok(!js.includes('setTimeout(renderTasks'), '全文件禁止延时重建');
-  const machine = js.slice(js.indexOf('function setDeckFold('), js.indexOf('function unfoldTasks()'));
+  /* 折叠引擎已抽成公共 applyCardFold（today 待办 / 建议库 / 情景卡共用），
+     断言改指向公共引擎；行为约束不变：data-fold 驱动、快照起点、先取消、fill both。 */
+  const machine = js.slice(js.indexOf('function applyCardFold('), js.indexOf('function syncFoldBookmark('));
   assert.ok(!machine.includes('getBoundingClientRect'), '不得做跨参照系换算');
-  assert.ok(machine.includes('deck.dataset.fold = want'), '由 data-fold 驱动 CSS 静态目标');
-  assert.ok(machine.includes('nodes.map(deckVisual)'), '起点取当前视觉值（含中断中间帧）');
+  assert.ok(machine.includes('root.dataset.fold = want'), '由 data-fold 驱动 CSS 静态目标');
+  assert.ok(machine.includes('nodes.map(foldVisual)'), '起点取当前视觉值（含中断中间帧）');
   assert.ok(machine.includes('a.cancel()'), '旧动画先取消');
   assert.ok(machine.includes('fill: \'both\''), '双向 fill 保证首末帧');
+  assert.ok(js.includes('applyCardFold(deck, toFold'), '待办卡走公共引擎');
 });
 
 test('卡片堆叠：setDeckFold 从当前视觉状态插值到目标，末帧 cancel 与静态一致', () => {
   const src = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
-  const start = src.indexOf('var deckAnims = null;');
-  const end = src.indexOf('function unfoldTasks()', start);
+  const start = src.indexOf('function applyCardFold(');
+  const end = src.indexOf('function syncFoldBookmark(', start);
   const machine = src.slice(start, end);
-  // 快照 -> 取消 -> 切状态 -> 读目标 -> 动画 -> finished 后 cancel
-  assert.ok(machine.indexOf('nodes.map(deckVisual)') < machine.indexOf('deck.dataset.fold = want'),
+  // 快照 -> 取消 -> 切状态 -> 读目标 -> 动画 -> finished 后 cancel（公共引擎 applyCardFold）
+  assert.ok(machine.indexOf('nodes.map(foldVisual)') < machine.indexOf('root.dataset.fold = want'),
     '必须在改状态前快照当前视觉');
-  assert.ok(machine.indexOf('a.cancel()') < machine.indexOf('deck.dataset.fold = want'),
+  assert.ok(machine.indexOf('a.cancel()') < machine.indexOf('root.dataset.fold = want'),
     '必须在切状态前取消旧动画');
-  assert.ok(machine.includes('var after = nodes.map(deckVisual)'), '目标取新 CSS 静态值');
+  assert.ok(machine.includes('var after = nodes.map(foldVisual)'), '目标取新 CSS 静态值');
   assert.ok(machine.includes('n.animate([before[i], after[i]]'), '单条插值 from=当前 to=静态');
   assert.ok(machine.includes('last.finished.then(settle, settle)'), '由动画完成事件收口');
   assert.ok(machine.includes('duration: DECK_MS, easing: DECK_EASE'), '统一时长与缓动');
@@ -373,10 +410,10 @@ test('卡片堆叠：移动端取消重叠，减少动态效果时不播放动�
   const css = fs.readFileSync(path.join(APP, 'styles/today.css'), 'utf8');
   const js = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
   assert.ok(/@media\(max-width:640px\)\{[\s\S]*?\.deck-l\{display:none\}/.test(css), '移动端隐藏堆叠层');
-  /* 动画是 JS 用 WAAPI 播的，所以「减少动态效果」由 deckCanAnimate() 判断，不再靠 CSS 关动画 */
+  /* 动画是 JS 用 WAAPI 播的，所以「减少动态效果」由公共引擎的 foldCanAnimate() 判断 */
   assert.ok(js.includes("window.matchMedia('(prefers-reduced-motion: reduce)').matches"),
     '减少动态效果时跳过动画');
-  assert.ok(js.slice(js.indexOf('function deckCanAnimate')).includes('return !!(window.Element'), '判断入口在 deckCanAnimate');
+  assert.ok(js.slice(js.indexOf('function foldCanAnimate')).includes('return !!(window.Element'), '判断入口在 foldCanAnimate');
 });
 
 test('卡片堆叠：运行时双向插值——起点取当前帧、终点取目标静态、结束 cancel', () => {

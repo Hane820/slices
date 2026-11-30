@@ -185,9 +185,11 @@
 .deck-peek{height:0;opacity:0;transform:translateY(-8px)}
 .deck[data-fold="1"] .deck-peek{height:auto;opacity:1;transform:none}
 .deck-peek-in{padding:9px 0 13px;color:var(--ink3);font-size:12px;line-height:1.6}
-/* 展开态完整内容；收起时高度归零 + 淡出（下一行） */
+/* 展开态完整内容；收起时高度归零 + 淡出（下一行）
+   .foldcard 是决策页建议库/情景卡共用的折叠根，复用同一条收起终点，保证视觉一致 */
 .card-body{height:auto;opacity:1;transform:none}
-.deck[data-fold="1"] .card-body{height:0;opacity:0;transform:translateY(-8px)}
+.deck[data-fold="1"] .card-body,
+.foldcard[data-fold="1"] .card-body{height:0;opacity:0;transform:translateY(-8px)}
 
 /* 窄屏（手机）不做叠纸：只保留一张卡，装饰底牌隐藏
    注意：这里的 640px 与桌面端 .sheet 的断点不是同一套，改布局时别混 */

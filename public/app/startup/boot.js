@@ -84,6 +84,8 @@ if($('decSeg')){
     var b = e.target.closest('button');
     if(b) switchDecideTab(b.dataset.tab);
   });
+  /* 窗口尺寸变化：滑块瞬时贴合当前选中项，不做动画，避免布局抖动时滑错位 */
+  window.addEventListener('resize', function(){ syncSegThumb(true); }, { passive: true });
 }
 if($('eatRandBtn')) $('eatRandBtn').addEventListener('click', runEatPick);
 if($('eatAdd')) $('eatAdd').addEventListener('click', function(){ openFoodEdit(null); });

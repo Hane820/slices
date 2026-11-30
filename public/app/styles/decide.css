@@ -290,3 +290,39 @@
 }
 .scm-add:active{color:var(--ink)}
 .scm-none{font-size:11.5px;color:var(--ink3);padding:14px 0 4px;text-align:center}
+
+/* ============================================================================
+ * 折叠卡片（决策页）：建议库 / 情景选择
+ * 复用首页待办卡 .deck 的绿色书签 .deck-bookmark 与 .card-body 折叠动画
+ * （动画引擎在 today.js 的 applyCardFold，静态终点在 today.css）。
+ * 这里只补决策页特有的：层叠、间距、内嵌列表外观。
+ * ========================================================================== */
+/* .foldcard 相对定位并提到相邻普通卡之上：折叠态整卡与书签不被后一张卡遮挡。
+   只给折叠卡自身加层级，不全局抬高所有元素。 */
+.foldcard{position:relative;z-index:2}
+/* 折叠卡是「整块内容容器」，不做悬停上浮：整卡位移会像被拎起来，
+   与内部情景卡自身的浮起缩放手感冲突。只在内部情景卡上保留跟手缩放。
+   用双类名提高优先级，压过 base.css 的 .card:hover。 */
+.foldcard.card:hover,.foldcard.ask:hover{transform:none;box-shadow:var(--sh1);border-color:var(--line)}
+/* 情景卡沿用 .ask 的 14px 内边距，书签所在行要比 .card（6px 上边距）多下移 8px 才能贴顶 */
+.foldcard.ask .deck-bm-row{margin-top:-14px}
+/* 情景卡展开时的内容：书签行不占高，ask-h 与网格保持原有间距 */
+.foldcard.scene-fold .card-body{padding-top:2px}
+
+/* ---- 建议库单卡：把原 card 外的头部元素并进来后的间距 ---- */
+/* 标题栏常驻 card-body 之外：折叠态仍能看见"建议库"三字 + 书签。
+   原 .sec 有 28px 上外边距（用于卡片之间分隔），并进卡片后改为贴着书签行下方。 */
+.lib-sec{margin:6px 0 12px}
+/* 新建入口移到 card-body 内，展开才显示；右对齐贴近原视觉位置 */
+.lib-head{display:flex;justify-content:flex-end;margin:-2px 0 8px}
+/* 原列表是独立 .card.plain，现在嵌在建议库卡内：去掉浮起阴影，给浅底界定列表范围 */
+.lib-list{background:var(--paper2);border:1px solid var(--line2);border-radius:12px}
+/* 折叠收起时卡片只留标题栏高度：书签行不占高，卡内没有多余空白 */
+.foldcard[data-fold="1"].lib-card{padding-bottom:6px}
+.foldcard[data-fold="1"].lib-card .lib-sec{margin-bottom:0}
+
+/* ---- 情景卡：标题栏常驻；自定义入口与情境网格收进 card-body ---- */
+.scene-head{margin:6px 0 0}
+.scene-custom-row{display:flex;justify-content:flex-end;margin-bottom:2px}
+/* 编辑态换色加在外层 #sceneCard（带上 .ask）；标题常驻行也要跟着变色 */
+.foldcard.ask.editing .scene-head .ask-t{color:var(--sage-d)}

@@ -64,22 +64,46 @@ function randomPick(filterCat){
 /* ---------- 决策页 UI ---------- */
 var decState = { list:[], idx:0, mode:'scene', filter:'全部', scene:'' };
 var libOpen = false;
-var libFoldOpen = false;   /* 建议库整块默认折叠；展开后搜索/筛选/开关全部保留 */
+var libFoldOpen = false;   /* 建议库整块默认折叠；展开后搜索/筛选/开关全部保留（不重置 libQuery/libFilter） */
 var libQuery = '';
-function toggleLibFold(node){
-  libFoldOpen = !libFoldOpen;
-  var body = document.getElementById('libBody');
-  if(body) body.style.display = libFoldOpen ? '' : 'none';
-  var btn = node || document.getElementById('libFold');
-  if(btn) btn.textContent = libFoldOpen ? U('common.action.collapse') : U('common.action.expand');
+function toggleLibFold(){
+  var card = $('libCard');
+  if(!card) return;
+  /* libFoldOpen=true 表示当前展开 → 本次要折叠(toFold=true)，二者同值 */
+  applyCardFold(card, libFoldOpen, function(folded){
+    libFoldOpen = !folded;
+    syncFoldBookmark(card, folded, U('common.action.collapse'), U('common.action.expand'));
+  });
 }
-var menuFoldOpen = false;  /* 我的菜单整块默认折叠；展开后筛选/开关全部保留 */
-function toggleMenuFold(node){
-  menuFoldOpen = !menuFoldOpen;
-  var body = document.getElementById('menuBody');
-  if(body) body.style.display = menuFoldOpen ? '' : 'none';
-  var btn = node || document.getElementById('menuFold');
-  if(btn) btn.textContent = menuFoldOpen ? U('common.action.collapse') : U('common.action.expand');
+var menuFoldOpen = false;  /* 我的菜单整块默认折叠；展开后筛选/开关全部保留（不重置 eatFilter） */
+function toggleMenuFold(){
+  var card = $('menuCard');
+  if(!card) return;
+  /* menuFoldOpen=true 表示当前展开 → 本次要折叠(toFold=true)，二者同值 */
+  applyCardFold(card, menuFoldOpen, function(folded){
+    menuFoldOpen = !folded;
+    syncFoldBookmark(card, folded, U('common.action.collapse'), U('common.action.expand'));
+  });
+}
+var eatFoldOpen = false;   /* 饭点选择卡默认折叠；与情景选择卡同构，展开后 5 个饭点卡完整显示 */
+function toggleEatFold(){
+  var card = $('eatCard');
+  if(!card) return;
+  /* eatFoldOpen=true 表示当前展开 → 本次要折叠(toFold=true)，二者同值 */
+  applyCardFold(card, eatFoldOpen, function(folded){
+    eatFoldOpen = !folded;
+    syncFoldBookmark(card, folded, U('common.action.collapse'), U('common.action.expand'));
+  });
+}
+var sceneFoldOpen = false;      /* 情景选择卡默认折叠；展开后情境选择与自定义逻辑全部保留 */
+function toggleSceneFold(){
+  var card = $('sceneCard');
+  if(!card) return;
+  /* sceneFoldOpen=true 表示当前展开 → 本次要折叠(toFold=true)，二者同值 */
+  applyCardFold(card, sceneFoldOpen, function(folded){
+    sceneFoldOpen = !folded;
+    syncFoldBookmark(card, folded, U('common.action.collapse'), U('common.action.expand'));
+  });
 }
 var sceneEditMode = false;      /* 情景管理：在决策页原地切换，默认关闭 */
 
@@ -96,7 +120,8 @@ function renderScenes(){
     });
     box.style.display = sceneEditMode ? 'none' : '';
   }
-  var ask = $('sceneAsk');
+  /* 折叠改造后 .ask 落在外层 #sceneCard；editing 换色态要加在外层才能命中 .ask.editing */
+  var ask = $('sceneCard') || $('sceneAsk');
   if(ask) ask.classList.toggle('editing', sceneEditMode);
   var askT = $('sceneAskT');
   if(askT) askT.textContent = sceneEditMode ? U('decide.scene.manageTitle') : U('decide.scene.askTitle');
@@ -974,6 +999,29 @@ function pickFood(slot){
 }
 
 /* ---------- 决策页外壳：做什么 / 吃什么 ---------- */
+/* 做什么 / 吃什么：白色滑块位置由"当前选中项"算出，而非点击时的临时样式。
+   instant=true 用于首屏/切页/resize：先无过渡到位，避免先闪到错误位置再滑回。 */
+function syncSegThumb(instant){
+  var seg = $('decSeg'), thumb = $('segThumb');
+  if(!seg || !thumb || seg.style.display === 'none') return;
+  var on = seg.querySelector('button.on');
+  if(!on) return;
+  var apply = function(){
+    thumb.style.setProperty('--seg-x', on.offsetLeft + 'px');
+    thumb.style.setProperty('--seg-w', on.offsetWidth + 'px');
+  };
+  if(instant){
+    var prev = thumb.style.transition;
+    thumb.style.transition = 'none';
+    apply();
+    /* 强制读一次布局让无过渡位置生效，再恢复过渡，之后的点击才有滑动 */
+    void thumb.offsetWidth;
+    if(window.requestAnimationFrame) window.requestAnimationFrame(function(){ thumb.style.transition = prev; });
+    else thumb.style.transition = prev;
+  } else {
+    apply();
+  }
+}
 function renderDecideShell(){
   var on = pluginOn('food');
   if(!on && eatState.tab === 'eat') eatState.tab = 'do';
@@ -982,6 +1030,8 @@ function renderDecideShell(){
     seg.style.display = on ? '' : 'none';
     var bs = seg.querySelectorAll('button');
     for(var i = 0; i < bs.length; i++) bs[i].classList.toggle('on', bs[i].dataset.tab === eatState.tab);
+    if(on) syncSegThumb(seg.dataset.segInit !== '1');
+    seg.dataset.segInit = '1';
   }
   var eating = on && eatState.tab === 'eat';
   var doPane = $('decPaneDo'), eatPane = $('decPaneEat');

@@ -245,15 +245,65 @@ function buildTaskRow(t, cat){
   return row;
 }
 
-/* 卡片堆叠：展开态与折叠态共用同一批持久节点。
-   .deck[data-fold] 同时承载两种静态视觉（层参数只写在 today.css，避免两套来源竞争）；
-   切换只改状态 + 用 WAAPI 从当前视觉值插值到目标静态值，不再销毁 DOM 重建。 */
+/* ===== 通用卡片折叠动画引擎（首页待办 deck / 决策页建议库 / 决策页情景卡 共用） =====
+ * 共用一份 WAAPI 双向插值实现，避免多处复制造成视觉分叉：
+ *   1) 改状态前快照当前视觉值（含被中断动画的中间帧）；
+ *   2) 取消本 root 的旧动画（cancel 后回到当前 data-fold 的 CSS 静态值）；
+ *   3) 切 data-fold，让 CSS 成为唯一目标状态；
+ *   4) 从快照插值到新 CSS 静态，末帧 cancel 后与静态完全一致。
+ * 每个 root 各自保存动画批次（WeakMap）：多张卡可同时折叠互不 cancel；
+ * 同一张卡连点由 root→batch 校验兜住，旧批次回调不会取消刚建的新动画。
+ * 时长/缓动与 today.css 的折叠静态终点保持一致（改这里要同步检查 CSS）。 */
+/* DECK_MS / DECK_EASE 沿用历史命名（测试与运维都按这两个符号识别时长/缓动），
+   实际供 today / 建议库 / 情景卡 三处折叠共用。 */
 var DECK_MS = 1200;
 var DECK_EASE = 'cubic-bezier(.22,1,.36,1)';
-var DECK_ANIM_PROPS = ['transform','opacity','height','paddingTop','paddingBottom','marginTop','borderTopWidth','borderBottomWidth'];
-function deckCanAnimate(){
+var FOLD_ANIM_PROPS = ['transform','opacity','height','paddingTop','paddingBottom','marginTop','borderTopWidth','borderBottomWidth'];
+var foldAnimsByRoot = (typeof WeakMap === 'function') ? new WeakMap() : null;
+function foldCanAnimate(){
   return !!(window.Element && Element.prototype.animate) &&
     !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
+function foldVisual(n){
+  var cs = getComputedStyle(n), v = {};
+  FOLD_ANIM_PROPS.forEach(function(p){ v[p] = cs[p]; });
+  return v;
+}
+/* root：带 data-fold 的容器；toFold：true=收起 / false=展开；
+   onState(toFold)：状态落地后的回调（同步书签箭头、业务状态），可选。 */
+function applyCardFold(root, toFold, onState){
+  if(!root) return;
+  var want = toFold ? '1' : '0';
+  if(root.dataset.fold === want) return;
+  var nodes = [].slice.call(root.querySelectorAll('.deck-l.l1, .deck-l.l2, .deck-stage > .card, .card-body, .deck-peek'));
+  var before = nodes.map(foldVisual);
+  var old = foldAnimsByRoot && foldAnimsByRoot.get(root);
+  if(old){ old.forEach(function(a){ a.cancel(); }); foldAnimsByRoot.delete(root); }
+  root.dataset.fold = want;
+  if(typeof onState === 'function') onState(toFold);
+  if(!foldCanAnimate()) return;
+  var after = nodes.map(foldVisual);
+  var batch = nodes.map(function(n, i){
+    return n.animate([before[i], after[i]], { duration: DECK_MS, easing: DECK_EASE, fill: 'both' });
+  });
+  if(foldAnimsByRoot) foldAnimsByRoot.set(root, batch);
+  var settle = function(){
+    if(foldAnimsByRoot && foldAnimsByRoot.get(root) !== batch) return;
+    batch.forEach(function(a){ a.cancel(); });
+    if(foldAnimsByRoot) foldAnimsByRoot.delete(root);
+  };
+  var last = batch[batch.length - 1];
+  if(last && last.finished && typeof last.finished.then === 'function') last.finished.then(settle, settle);
+  else if(last) last.onfinish = settle;
+  else settle();
+}
+/* 同步书签箭头：收起 ▾ / 展开 ▴；aria-label 由调用方按语义传入 */
+function syncFoldBookmark(root, toFold, foldLabel, unfoldLabel){
+  var bm = root && root.querySelector('.deck-bookmark');
+  if(!bm) return;
+  bm.textContent = toFold ? '▾' : '▴';
+  var label = toFold ? unfoldLabel : foldLabel;
+  if(label) bm.setAttribute('aria-label', label);
 }
 
 /* 持久 DOM：主卡 + 两张装饰底牌始终存在，内容视图用 opacity/height 切换 */
@@ -307,56 +357,18 @@ function deckBackCard(k){
   return d;
 }
 
-/* 双向状态切换：
-   1) 在改状态前快照当前视觉值（含被中断动画的中间帧）；
-   2) 取消旧动画（cancel 后回到当前 data-fold 的 CSS 静态，视觉不变）；
-   3) 切 data-fold，让 CSS 成为唯一目标状态；
-   4) WAAPI 从快照插值到新 CSS 静态，末帧 cancel 后与静态完全一致。 */
-var deckAnims = null;
-function deckVisual(n){
-  var cs = getComputedStyle(n), v = {};
-  DECK_ANIM_PROPS.forEach(function(p){ v[p] = cs[p]; });
-  return v;
-}
+/* 首页待办卡：用公共引擎切换折叠，状态仍持久化到 S.settings.tasksFold。
+   书签箭头与 aria-label 在状态落地后同步。 */
 function setDeckFold(toFold){
   var box = $('taskWrap');
   var deck = box && box.querySelector('.deck');
-  if(!deck) return;
-  var want = toFold ? '1' : '0';
-  if(deck.dataset.fold === want) return;
-
-  var nodes = [].slice.call(deck.querySelectorAll('.deck-l.l1, .deck-l.l2, .deck-stage > .card, .card-body, .deck-peek'));
-  var before = nodes.map(deckVisual);
-
-  if(deckAnims){ deckAnims.forEach(function(a){ a.cancel(); }); deckAnims = null; }
-
-  deck.dataset.fold = want;
-  S.settings.tasksFold = toFold;
-  save();
-  var bm = deck.querySelector('.deck-bookmark');
-  if(bm){
-    bm.textContent = toFold ? '▾' : '▴';
-    bm.setAttribute('aria-label', toFold ? U('today.action.expandTasks') : U('today.action.foldTasks'));
-  }
-
-  if(!deckCanAnimate()) return;
-
-  var after = nodes.map(deckVisual);
-  /* 每批动画各自持有一份数组；settle 只回收自己那一批，
-     避免连点时上一批的 finished 回调把刚创建的新动画取消掉。 */
-  var batch = nodes.map(function(n, i){
-    return n.animate([before[i], after[i]], { duration: DECK_MS, easing: DECK_EASE, fill: 'both' });
+  if(!deck || deck.dataset.fold === (toFold ? '1' : '0')) return;
+  applyCardFold(deck, toFold, function(f){
+    S.settings.tasksFold = f;
+    save();
+    var bm = deck.querySelector('.deck-bookmark');
+    if(bm) syncFoldBookmark(deck, f, U('today.action.foldTasks'), U('today.action.expandTasks'));
   });
-  deckAnims = batch;
-  var settle = function(){
-    if(deckAnims !== batch) return;
-    batch.forEach(function(a){ a.cancel(); });
-    deckAnims = null;
-  };
-  var last = batch[batch.length - 1];
-  if(last && last.finished && typeof last.finished.then === 'function') last.finished.then(settle, settle);
-  else if(last) last.onfinish = settle;
-  else settle();
 }
 function unfoldTasks(){ setDeckFold(false); }
 
@@ -539,8 +551,11 @@ function onAppClick(e){
     case 'goal-new':
       openFocusEdit(null, true);
       return;
-    case 'lib-fold':      toggleLibFold(hit); return;
-    case 'menu-fold':     toggleMenuFold(hit); return;
+    case 'fold-lib':      toggleLibFold(); return;
+    case 'fold-scene':    toggleSceneFold(); return;
+    case 'fold-eat':      toggleEatFold(); return;
+    case 'lib-fold':      toggleLibFold(); return;
+    case 'menu-fold':     toggleMenuFold(); return;
   }
 }
 /* 打字只改 state，不重渲染，光标不跳 */
