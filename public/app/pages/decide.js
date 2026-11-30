@@ -64,16 +64,50 @@ function randomPick(filterCat){
 /* ---------- 决策页 UI ---------- */
 var decState = { list:[], idx:0, mode:'scene', filter:'全部', scene:'' };
 var libOpen = false;
-var libFoldOpen = false;   /* 建议库整块默认折叠；展开后搜索/筛选/开关全部保留（不重置 libQuery/libFilter） */
+var libFoldOpen = false;   /* 建议库母卡是否展开；折叠时子卡收成一整块，不重置搜索/筛选 */
 var libQuery = '';
+/* 母卡折叠：子卡默认折成一整块（数量 + 箭头），点整块或标题行展开。
+   只用 CSS 的高度 + 淡入过渡，不复用今日卡那套 WAAPI 快照缩放。 */
+function foldPanel(panel, open){
+  if(!panel) return;
+  var reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  if(open){
+    if(reduce){
+      panel.style.maxHeight = 'none';
+      panel.style.opacity = '1';
+    } else {
+      panel.style.maxHeight = panel.scrollHeight + 'px';
+      panel.style.opacity = '1';
+      /* 展开完成后放开高度上限：之后「展开全部」或搜索让内容变高也不会被裁掉 */
+      var onEnd = function(){
+        panel.removeEventListener('transitionend', onEnd);
+        if(panel.dataset.open === '1') panel.style.maxHeight = 'none';
+      };
+      panel.addEventListener('transitionend', onEnd);
+    }
+    panel.dataset.open = '1';
+  } else {
+    if(reduce){
+      panel.style.maxHeight = '0px';
+      panel.style.opacity = '0';
+    } else {
+      /* 从 none 收起：先钉住当前真实高度，强制回流后再归零，过渡才有起点 */
+      if(!panel.style.maxHeight || panel.style.maxHeight === 'none'){
+        panel.style.maxHeight = panel.scrollHeight + 'px';
+        void panel.offsetHeight;
+      }
+      panel.style.maxHeight = '0px';
+      panel.style.opacity = '0';
+    }
+    panel.dataset.open = '0';
+  }
+}
 function toggleLibFold(){
-  var card = $('libCard');
-  if(!card) return;
-  /* libFoldOpen=true 表示当前展开 → 本次要折叠(toFold=true)，二者同值 */
-  applyCardFold(card, libFoldOpen, function(folded){
-    libFoldOpen = !folded;
-    syncFoldBookmark(card, folded, U('common.action.collapse'), U('common.action.expand'));
-  });
+  libFoldOpen = !libFoldOpen;
+  var card = $('libCard'), block = $('libFoldBlock');
+  if(card) card.dataset.open = libFoldOpen ? '1' : '0';
+  if(block) block.setAttribute('aria-expanded', libFoldOpen ? 'true' : 'false');
+  foldPanel($('libBody'), libFoldOpen);
 }
 var menuFoldOpen = false;  /* 我的菜单整块默认折叠；展开后筛选/开关全部保留（不重置 eatFilter） */
 function toggleMenuFold(){
@@ -95,15 +129,13 @@ function toggleEatFold(){
     syncFoldBookmark(card, folded, U('common.action.collapse'), U('common.action.expand'));
   });
 }
-var sceneFoldOpen = false;      /* 情景选择卡默认折叠；展开后情境选择与自定义逻辑全部保留 */
+var sceneFoldOpen = false;      /* 情况母卡是否展开；折叠时 11 个情景收成一整块 */
 function toggleSceneFold(){
-  var card = $('sceneCard');
-  if(!card) return;
-  /* sceneFoldOpen=true 表示当前展开 → 本次要折叠(toFold=true)，二者同值 */
-  applyCardFold(card, sceneFoldOpen, function(folded){
-    sceneFoldOpen = !folded;
-    syncFoldBookmark(card, folded, U('common.action.collapse'), U('common.action.expand'));
-  });
+  sceneFoldOpen = !sceneFoldOpen;
+  var card = $('sceneCard'), block = $('sceneFoldBlock');
+  if(card) card.dataset.open = sceneFoldOpen ? '1' : '0';
+  if(block) block.setAttribute('aria-expanded', sceneFoldOpen ? 'true' : 'false');
+  foldPanel($('sceneAsk'), sceneFoldOpen);
 }
 var sceneEditMode = false;      /* 情景管理：在决策页原地切换，默认关闭 */
 
@@ -120,6 +152,9 @@ function renderScenes(){
     });
     box.style.display = sceneEditMode ? 'none' : '';
   }
+  /* 折叠块上的数量：跟着可用情景数走（增删情景后同步） */
+  var foldN = $('sceneFoldN');
+  if(foldN) foldN.textContent = U('decide.fold.scenes', { n: activeScenes().length });
   /* 折叠改造后 .ask 落在外层 #sceneCard；editing 换色态要加在外层才能命中 .ask.editing */
   var ask = $('sceneCard') || $('sceneAsk');
   if(ask) ask.classList.toggle('editing', sceneEditMode);
@@ -782,6 +817,9 @@ function libCats(){
 function renderLib(){
   var fbox = $('libFilter');
   fbox.innerHTML = '';
+  /* 折叠块上的数量：全部建议条数，与筛选/搜索无关 */
+  var foldN = $('libFoldN');
+  if(foldN) foldN.textContent = U('decide.fold.library', { n: S.suggestions.length });
   var cats = ['全部'].concat(libCats());
   cats.forEach(function(c){
     var b = el('button','chip' + (S.settings.libFilter === c ? ' on' : ''), c);

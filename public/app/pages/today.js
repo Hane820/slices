@@ -145,11 +145,12 @@ function buildTaskCard(cat, t0){
   var shown = list.slice().sort(function(a, b){
     return (isDone(a, t0) ? 1 : 0) - (isDone(b, t0) ? 1 : 0);
   });
-  if(!shown.length){
-    var hint = cat === 'today' ? U('today.empty.tasks') : U('today.empty.groupDone');
-    if(!list.length && cat !== 'today'){
-      hint = cat === CAT_MUST ? U('today.empty.must') : (cat === CAT_WANT ? U('today.empty.want') : U('today.empty.routineCat'));
-    }
+  /* 「待办事项」卡片为空时不再显示"还没有待办，点下面加一条"这行文案：
+     卡片里本来就有「+ 加一条」和「每天重复」区块，再补一句是重复信息。
+     其它分组（今天必须 / 想做 / 每天重复分类）仍保留各自的空态说明。 */
+  if(!shown.length && cat !== 'today'){
+    var hint = cat === CAT_MUST ? U('today.empty.must')
+      : (cat === CAT_WANT ? U('today.empty.want') : U('today.empty.routineCat'));
     card.appendChild(el('div','empty', hint));
   }
   shown.forEach(function(t){ card.appendChild(buildTaskRow(t, cat)); });

@@ -14,7 +14,6 @@ const FALLBACK = {
   'today.remind.planPrefix': '今天的安排：',
   'today.action.goPlanShort': '去计划',
   'today.card.tasks': '待办事项',
-  'today.empty.tasks': '还没有待办，点下面加一条。',
   'today.placeholder.task': '要做什么',
   'today.repeat.daily': '每天',
   'today.repeat.weekly': '每周',
@@ -242,6 +241,20 @@ test('待办合并：新增走 want 分类，勾选保留原 ID', () => {
   assert.ok(!S.tasks[0].done[T0]);
 });
 
+test('待办事项空态：不再渲染「还没有待办，点下面加一条」', () => {
+  const js = fs.readFileSync(path.join(APP, 'pages/today.js'), 'utf8');
+  /* 待办事项卡里已有「+ 加一条」和「每天重复」区块，这行空态文案是重复信息，已删 */
+  assert.ok(!js.includes("U('today.empty.tasks')"), '「待办事项」不再引用该文案');
+  assert.ok(!js.includes("U('today.empty.groupDone')"), '同分支的死文案一并移除');
+  assert.ok(js.includes("if(!shown.length && cat !== 'today')"), '空态分支只服务非「待办事项」分组');
+  const cfg = fs.readFileSync(path.join(APP, 'config/today.js'), 'utf8');
+  assert.ok(!cfg.includes("'today.empty.tasks'") && !cfg.includes("'today.empty.groupDone'"), '配置同步删除');
+  /* 其它分组的空态说明必须原样保留 */
+  for (const k of ['today.empty.must', 'today.empty.want', 'today.empty.routineCat']) {
+    assert.ok(cfg.includes("'" + k + "'"), '保留分组空态: ' + k);
+  }
+});
+
 test('三跳转入口：HTML 与事件分发中均不存在', () => {
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
   for (const token of ['go-decide', 'go-eat', 'goPlanSec', 'eatSec', '帮你决策', '帮我选', '去计划 ↗']) {
@@ -251,19 +264,35 @@ test('三跳转入口：HTML 与事件分发中均不存在', () => {
   assert.ok(!js.includes("case 'go-decide'") && !js.includes("case 'go-eat'"));
 });
 
-test('建议库：默认折叠容器与切换函数存在，展开文案为静态 key', () => {
+test('建议库：子卡默认折叠成一整块，整块与标题行都能展开', () => {
   const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
-  /* 默认折叠改由 data-fold="1" + 复用待办卡折叠动画实现，不再是 display:none */
-  assert.ok(html.includes('id="libCard"') && html.includes('data-fold="1"'), '建议库整卡默认折叠');
-  assert.ok(html.includes('id="libBody"') && html.includes('class="card-body"'), '内容走 card-body 折叠视图');
-  assert.ok(html.includes('data-action="fold-lib"'), '绿色书签是折叠入口');
+  /* 母卡 = 建议库；子卡 = 每条建议；折叠态是一块「数量 + 箭头」的实心块 */
+  assert.ok(html.includes('id="libCard"') && html.includes('lib-mother'), '建议库是母卡');
+  assert.ok(html.includes('id="libFoldBlock"') && html.includes('id="libFoldN"'), '折叠块含数量标签');
+  assert.ok(html.includes('id="libBody"') && html.includes('class="fold-panel"'), '内容走 fold-panel');
+  assert.ok(html.includes('data-action="fold-lib"'), '整块 / 标题行 / 收起 三处入口');
+  assert.ok(!html.includes('id="libBookmark"'), '书签把手已删除');
   assert.ok(html.includes('id="libSearch"') && html.includes('id="libFilter"') && html.includes('id="libWrap"'),
     '搜索/分类/列表仍在卡内');
   const js = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
   assert.ok(js.includes('var libFoldOpen = false;'));
-  assert.ok(js.includes("U('common.action.collapse')") && js.includes("U('common.action.expand')"));
-  assert.ok(js.includes('applyCardFold(card, libFoldOpen'), '折叠复用公共引擎');
-  assert.ok(!js.includes("U(libFoldOpen ?"), '禁止动态 key');
+  assert.ok(js.includes("foldPanel($('libBody'), libFoldOpen)"), '走高度 + 淡入的新折叠');
+  assert.ok(js.includes("U('decide.fold.library'"), '折叠块数量走文案 key');
+  assert.ok(!js.includes('applyCardFold(card, libFoldOpen'), '不再复用今日卡折叠引擎');
+});
+
+test('情况卡：子卡默认折叠成一整块，整块与标题行都能展开', () => {
+  const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="sceneCard"') && html.includes('scene-mother'), '情况卡是母卡');
+  assert.ok(html.includes('id="sceneFoldBlock"') && html.includes('id="sceneFoldN"'), '折叠块含数量标签');
+  assert.ok(html.includes('id="sceneAsk"') && html.includes('class="fold-panel"'), '内容走 fold-panel');
+  assert.ok(html.includes('data-action="fold-scene"'), '整块 / 标题行 / 收起 三处入口');
+  assert.ok(!html.includes('id="sceneBookmark"'), '书签把手已删除');
+  const js = fs.readFileSync(path.join(APP, 'pages/decide.js'), 'utf8');
+  assert.ok(js.includes('var sceneFoldOpen = false;'));
+  assert.ok(js.includes("foldPanel($('sceneAsk'), sceneFoldOpen)"), '走高度 + 淡入的新折叠');
+  assert.ok(js.includes("U('decide.fold.scenes'"), '折叠块数量走文案 key');
+  assert.ok(!js.includes('applyCardFold(card, sceneFoldOpen'), '不再复用今日卡折叠引擎');
 });
 
 test('我的菜单：合并单卡 + 绿色书签折叠，默认折叠并复用公共引擎', () => {

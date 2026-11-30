@@ -105,17 +105,21 @@
     <div class="pad dec-pane" id="decPaneDo">
       <!-- 情景选择：整卡复用待办折叠动画，默认折叠（data-fold="1"）。
            注意下方「随便抽一件 / 全部类型」是独立 .dec-bar，不在此卡内，始终显示 -->
-      <div class="foldcard ask scene-fold" id="sceneCard" data-fold="1">
-        <div class="deck-bm-row">
-          <button class="deck-bookmark" id="sceneBookmark" type="button" data-action="fold-scene" aria-label="情景选择">▾</button>
+      <!-- 情况母卡：11 个情景是子卡，默认折叠成一整块（数量 + 箭头），
+           点整块或标题行展开；不再用书签把手，也不复用今日卡的折叠引擎 -->
+      <div class="ask scene-mother" id="sceneCard">
+        <div class="ask-h scene-head" data-action="fold-scene">
+          <div class="ask-t" id="sceneAskT" data-i18n="decide.section.scene">你现在是什么情况</div>
         </div>
-        <!-- 标题栏在 card-body 之外：折叠态只显示标题 + 绿色书签把手；
-             自定义入口与 11 个情境按钮都在 card-body 内，展开后才显示 -->
-        <div class="ask-h scene-head"><div class="ask-t" id="sceneAskT" data-i18n="decide.section.scene">你现在是什么情况</div></div>
-        <div class="card-body" id="sceneAsk">
+        <button class="fold-block" id="sceneFoldBlock" type="button" data-action="fold-scene" aria-expanded="false">
+          <span class="fold-block-n" id="sceneFoldN"></span>
+          <svg class="fold-block-ic" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5.5 L7 9.5 L11 5.5"/></svg>
+        </button>
+        <div class="fold-panel" id="sceneAsk">
           <div class="scene-custom-row"><span class="sec-a" id="sceneCustomBtn" data-i18n="decide.action.customScene">自定义</span></div>
           <div class="scene-grid" id="sceneChips" style="margin-top:12px"></div>
           <div id="sceneManage" style="display:none"></div>
+          <div class="fold-collapse" data-action="fold-scene" data-i18n="decide.fold.collapse">收起</div>
         </div>
       </div>
       <div class="dec-bar">
@@ -126,15 +130,15 @@
 
       <div class="hr"></div>
 
-      <!-- 建议库：标题 / 新建 / 搜索 / 分类 / 列表 / 展开全部 / 底部说明 统一合并进这张卡片。
-           绿色书签是唯一折叠入口，默认折叠（data-fold="1"）；折叠动画复用首页待办的 .card-body 机制 -->
-      <div class="foldcard card lib-card" id="libCard" data-fold="1">
-        <div class="deck-bm-row">
-          <button class="deck-bookmark" id="libBookmark" type="button" data-action="fold-lib" aria-label="建议库">▾</button>
-        </div>
-        <!-- 标题栏在 card-body 之外：折叠态仍完整可见（标题 + 绿色书签把手） -->
-        <div class="sec lib-sec"><span class="sec-t" data-i18n="decide.section.library">建议库</span><span class="sec-line"></span></div>
-        <div class="card-body" id="libBody">
+      <!-- 建议库：母卡是「建议库」，子卡是每条建议。默认折叠成一整块（数量 + 箭头），
+           点整块或标题行展开；不再用书签把手，也不复用今日卡的折叠引擎 -->
+      <div class="card lib-mother" id="libCard">
+        <div class="sec lib-sec" data-action="fold-lib"><span class="sec-t" data-i18n="decide.section.library">建议库</span><span class="sec-line"></span></div>
+        <button class="fold-block" id="libFoldBlock" type="button" data-action="fold-lib" aria-expanded="false">
+          <span class="fold-block-n" id="libFoldN"></span>
+          <svg class="fold-block-ic" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 5.5 L7 9.5 L11 5.5"/></svg>
+        </button>
+        <div class="fold-panel" id="libBody">
           <div class="lib-head"><span class="sec-a" id="addLib" data-i18n="common.action.new">+ 新建</span></div>
           <input class="lib-search" id="libSearch" placeholder="找一下，比如 下课" data-i18n="decide.placeholder.librarySearch" data-i18n-attr="placeholder" maxlength="20">
           <div class="chips" id="libFilter" style="margin-bottom:4px"></div>
@@ -142,6 +146,7 @@
           <div style="font-size:10.5px;color:var(--ink3);line-height:1.65;margin:9px 4px 0" data-i18n="decide.hint.library">
             每条建议可以绑几个情境，选了才会出现在上面。开关决定它参不参与随机抽取。
           </div>
+          <div class="fold-collapse" data-action="fold-lib" data-i18n="decide.fold.collapse">收起</div>
         </div>
       </div>
       <div style="height:26px"></div>
